@@ -1,0 +1,115 @@
+{
+  "methodology": "MEDDPICC",
+  "asOf": "2026-11-30",
+  "deal": {
+    "name": "AP automation rollout",
+    "account": "Harborline Freight Co.",
+    "amount": 142000,
+    "currency": "USD",
+    "stage": "Evaluation",
+    "closeDate": "2027-01-23",
+    "owner": "Alex Rivera",
+    "product": "Relay AP Automation"
+  },
+  "signals": {
+    "metrics": {
+      "status": "partial",
+      "evidence": "AP team keys in about 9,000 invoices a month. Marcus estimates 3.5 FTE of manual entry; finance has not validated the baseline.",
+      "next": "Build the ROI model with Marcus and get Dana to agree the baseline before Dec 12."
+    },
+    "economic_buyer": {
+      "status": "partial",
+      "evidence": "Dana Whitfield (CFO) signs anything above $100K. One kickoff meeting, no 1:1 yet.",
+      "next": "Ask Marcus to book a 30-minute business case review with Dana for the week of Dec 8."
+    },
+    "decision_criteria": {
+      "status": "confirmed",
+      "evidence": "Priya sent written criteria on Nov 19: SSO, NetSuite integration, SOC 2 Type II, three-way match."
+    },
+    "decision_process": {
+      "status": "partial",
+      "evidence": "Marcus: technical evaluation, then CFO approval, then procurement. Unclear whether the VP of Operations can veto.",
+      "next": "Confirm with Marcus whether Tom Kessler signs off, and add him to the CFO review if so."
+    },
+    "paper_process": {
+      "status": "missing",
+      "evidence": "No contact with procurement yet. Legal review and security questionnaire lead times unknown.",
+      "next": "Get an intro to Alyssa Chen and ask for the vendor onboarding checklist and typical MSA turnaround."
+    },
+    "pain": {
+      "status": "confirmed",
+      "evidence": "Two audit findings this year tied to duplicate payments; month-end close takes 9 business days."
+    },
+    "champion": {
+      "status": "confirmed",
+      "evidence": "Marcus Oyelaran shared the org chart and the auditor's memo, and pitched Relay to the CFO's staff meeting unprompted."
+    },
+    "competition": {
+      "status": "partial",
+      "evidence": "Main alternative is the ERP's built-in AP module, which Tom prefers. No other vendor confirmed.",
+      "next": "Run a side-by-side on three-way match with Priya using last month's exception report."
+    },
+    "budget": {
+      "status": "partial",
+      "evidence": "FY27 plan has a line for finance automation; amount not shared.",
+      "next": "Ask Dana in the business case review whether $142K fits the FY27 line."
+    },
+    "timeline": {
+      "status": "confirmed",
+      "evidence": "Go-live needed before Q2 audit fieldwork starts on April 6, 2027."
+    },
+    "situation": {
+      "status": "confirmed",
+      "evidence": "NetSuite ERP, 3 entities, 4 AP clerks; invoices arrive by email and paper."
+    },
+    "impact": {
+      "status": "partial",
+      "evidence": "About $210K in duplicate payments recovered last year. Cost of delay not quantified.",
+      "next": "Quantify the cost of another audit finding with Marcus for the CFO deck."
+    },
+    "critical_event": {
+      "status": "confirmed",
+      "evidence": "Auditors flagged AP controls; Q2 fieldwork starts April 6, 2027."
+    },
+    "insight": {
+      "status": "partial",
+      "evidence": "Benchmark showing peers close in 5 days with automated matching landed with Marcus, not yet with Dana.",
+      "next": "Lead the CFO review with the close-time benchmark."
+    },
+    "tailor": {
+      "status": "partial",
+      "evidence": "Value story is written for the Controller. No CFO or Operations version yet.",
+      "next": "Draft a one-page version for Tom that shows fewer exceptions for his receiving team."
+    },
+    "take_control": {
+      "status": "missing",
+      "evidence": "No mutual action plan agreed with the customer; next steps are rep-driven.",
+      "next": "Send Marcus a draft mutual action plan that works back from April 6."
+    }
+  },
+  "stakeholders": [
+    { "id": "dana", "name": "Dana Whitfield", "title": "CFO", "role": "Economic Buyer", "sentiment": "neutral", "influence": 5, "engagement": 1,
+      "notes": "Met once at kickoff. Cares about audit findings and days to close." },
+    { "id": "marcus", "name": "Marcus Oyelaran", "title": "Controller", "role": "Champion", "sentiment": "supporter", "influence": 4, "engagement": 3, "reportsTo": "dana",
+      "notes": "Owns the audit remediation plan. Weekly calls since October." },
+    { "id": "tom", "name": "Tom Kessler", "title": "VP Operations", "role": "Influencer", "sentiment": "detractor", "influence": 4, "engagement": 1,
+      "notes": "Prefers the ERP's built-in module. Worried about retraining his receiving team.", "covers": ["decision_process", "competition"] },
+    { "id": "priya", "name": "Priya Raman", "title": "Director, IT Applications", "role": "Technical Buyer", "sentiment": "neutral", "influence": 3, "engagement": 2,
+      "notes": "Wrote the evaluation criteria. Needs the SOC 2 report before security review." },
+    { "id": "alyssa", "name": "Alyssa Chen", "title": "Procurement Manager", "role": "Procurement", "sentiment": "unknown", "influence": 2, "engagement": 0, "reportsTo": "dana",
+      "notes": "Not yet engaged. Runs vendor onboarding and MSA redlines." },
+    { "id": "jordan", "name": "Jordan Pike", "title": "AP Supervisor", "role": "User", "sentiment": "supporter", "influence": 2, "engagement": 3, "reportsTo": "marcus",
+      "notes": "Ran the pilot workflow on 200 invoices. Strong internal voice for the AP team." }
+  ],
+  "plan": [
+    { "date": "2026-10-28", "step": "Discovery with Controller", "owner": "Alex", "status": "done" },
+    { "date": "2026-11-06", "step": "Demo to AP team", "owner": "Alex", "status": "done" },
+    { "date": "2026-11-19", "step": "Technical deep-dive with IT", "owner": "Priya", "status": "done" },
+    { "date": "2026-12-04", "step": "Security questionnaire", "owner": "Priya", "status": "next" },
+    { "date": "2026-12-12", "step": "Business case review with CFO", "owner": "Marcus", "status": "at_risk" },
+    { "date": "2027-01-09", "step": "Procurement and legal review", "owner": "Alyssa", "status": "planned" },
+    { "date": "2027-01-23", "step": "Signature", "owner": "Dana", "status": "planned" },
+    { "date": "2027-02-02", "step": "Implementation kickoff", "owner": "Alex", "status": "planned" }
+  ],
+  "criticalEvent": { "date": "2027-04-06", "label": "Q2 audit fieldwork starts" }
+}
