@@ -138,7 +138,7 @@ await test("create a deal, edit every part of it, reload: it persisted", async (
   assert.equal(await page.getAttribute("#editBtn", "aria-pressed"), "true");
   assert.ok(await page.isHidden("#sampleBanner"));
   await page.fill("#dealNameInput", "Fleet telematics pilot");
-  await page.fill('.account-input input', "Northwind Test Logistics");
+  await page.fill('.account-input input', "Brightwater Test Logistics");
   await page.fill('.edit-facts input[type="number"]', "56000");
   await page.fill('.edit-facts input[type="date"]', "2027-03-15");
   await page.locator(".edit-facts .field").filter({ hasText: "Stage" }).locator("input").fill("Discovery");
@@ -205,7 +205,7 @@ await test("create a deal, edit every part of it, reload: it persisted", async (
 
   await page.reload();
   assert.equal(await page.textContent("#dealName"), "Fleet telematics pilot");
-  assert.equal(await page.textContent("#account"), "Northwind Test Logistics");
+  assert.equal(await page.textContent("#account"), "Brightwater Test Logistics");
   assert.match(await page.textContent("#facts"), /\$56,000.*Discovery.*Mar 15, 2027/s);
   assert.equal(await page.textContent("#dialText"), "19");
   assert.match(await page.textContent('#board li[data-sig="pain"]'), /Confirmed.*two trucks a week/s);
@@ -269,7 +269,7 @@ let exported;
 await test("export a deal file and import it back", async () => {
   await page.selectOption("#picker", dealId);
   const [dl] = await Promise.all([page.waitForEvent("download"), menu(page, "export")]);
-  assert.equal(dl.suggestedFilename(), "northwind-test-logistics-fleet-telematics-pilot-deal.json");
+  assert.equal(dl.suggestedFilename(), "brightwater-test-logistics-fleet-telematics-pilot-deal.json");
   const file = path.join(OUT, dl.suggestedFilename());
   await dl.saveAs(file);
   exported = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -321,7 +321,7 @@ await test("Copy AI prompt copies the schema and the evidence rules", async () =
 
 const VALID_AI = "Here is the deal file:\n\n```json\n" + JSON.stringify({
   methodology: "BANT", asOf: "2026-12-01",
-  deal: { name: "Warehouse scanners", account: "Contoso Test Supply", amount: 88000, currency: "USD" },
+  deal: { name: "Warehouse scanners", account: "Kestrel Test Supply", amount: 88000, currency: "USD" },
   signals: { budget: { status: "confirmed", evidence: "CFO approved $90K in writing on Nov 28." }, pain: { status: "partial", evidence: "Ops says mis-picks are up.", next: "Get the mis-pick rate from the ops lead." }, mystery: { status: "confirmed" } },
   stakeholders: [{ id: "pat", name: "Pat Example", role: "Sponsor", sentiment: "supporter", influence: 4, engagement: 2 }],
   plan: [{ date: "2026-12-15", step: "Site walk", status: "next" }]
@@ -333,7 +333,7 @@ await test("paste a valid AI result wrapped in code fences", async () => {
   await page.fill("#pasteText", VALID_AI);
   await page.click("#pasteCheck");
   await page.waitForSelector(".result-good");
-  assert.match(await page.textContent(".result-good"), /Contoso Test Supply – Warehouse scanners: 2 of 16 signals with evidence, 1 stakeholders, 1 plan steps/);
+  assert.match(await page.textContent(".result-good"), /Kestrel Test Supply – Warehouse scanners: 2 of 16 signals with evidence, 1 stakeholders, 1 plan steps/);
   assert.match(await page.textContent("#dlg"), /isn't one Deal Flow knows|role badge/);
   assert.ok(await page.isVisible("#pasteReplace"));
   await page.click("#pasteNew");
@@ -406,7 +406,7 @@ await test("Edit a copy from a downloaded / rendered map imports into the app", 
   // Download this deal from the app...
   await page.selectOption("#picker", dealId);
   const [dl] = await Promise.all([page.waitForEvent("download"), menu(page, "download")]);
-  assert.equal(dl.suggestedFilename(), "northwind-test-logistics-fleet-telematics-pilot-deal-map.html");
+  assert.equal(dl.suggestedFilename(), "brightwater-test-logistics-fleet-telematics-pilot-deal-map.html");
   const file = path.join(OUT, dl.suggestedFilename());
   await dl.saveAs(file);
   const html = fs.readFileSync(file, "utf8");
