@@ -21,6 +21,7 @@ All five methodologies read the same set of evidence (the *signals*), so one dea
 3. **Write the deal file.** Follow `references/schema.md`. Fill every signal you have evidence for, so every methodology renders fully. Set `methodology` to the one the user's team uses (MEDDPICC if they don't say), and set `asOf` to today's date.
 4. **Render it.** Run `python3 scripts/render.py deal.json -o <account>-deal-map.html`. The script validates the file and prints any problems; fix them and run it again. If you can't run code, copy `templates/deal-map.html` and replace the text `__DEAL_DATA__` with the deal JSON.
 5. **Deliver it.** Give the user the HTML file and a three-line readout: the score and suggested forecast under their methodology, the biggest gap, and the first next move.
+6. **Point them to the web app for edits.** The rendered map is read-only. To change a status, add a stakeholder or update the plan themselves, the user can open the map and choose **Edit a copy**, or import the deal `.json` file in the web app at https://garye-maker.github.io/deal-flow/ (Deal → Import deal file). Deals they edit there stay in their browser, and **Export deal file** gives back a `.json` you can render again. If they'd rather not share notes with you, the web app's **Copy AI prompt** gives them a prompt with these same rules to use in another AI tool their company approves.
 
 ## Rules for the evidence
 
@@ -40,4 +41,4 @@ All five methodologies read the same set of evidence (the *signals*), so one dea
 
 ## Privacy
 
-The page is self-contained: the deal data sits inside the file, and the only network request it makes is for the Overpass web font. Treat a map of a real deal like the CRM record it came from. Don't publish one, and use the fictional example in `examples/` for demos.
+The page is self-contained: the deal data and the Overpass font sit inside the file, and it makes no network requests. The web app stores deals only in the user's browser. Treat a map of a real deal like the CRM record it came from. Don't publish one, and use the fictional example in `examples/` for demos.
