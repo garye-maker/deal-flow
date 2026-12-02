@@ -74,6 +74,7 @@ Each signal is `{ "status": "confirmed" | "partial" | "missing", "evidence": "..
 - `engagement`: 0–3. 0 draws a dashed line, meaning no contact yet.
 - `reportsTo` (optional): another stakeholder's `id`. Drawn as a dotted curve.
 - `covers` (optional): the signals this person speaks to. When someone selects the person, these rows light up on the board. If you leave it out, the role decides.
+- `example` (optional): `true` marks a made-up starter person, not someone from the deal. See [Example entries](#example-entries).
 
 ## plan
 
@@ -81,13 +82,29 @@ Each signal is `{ "status": "confirmed" | "partial" | "missing", "evidence": "..
 { "date": "2026-12-12", "step": "Business case review with CFO", "owner": "Marcus", "status": "at_risk" }
 ```
 
-`status` is `done`, `next`, `planned` or `at_risk`. Keep `step` under about 36 characters so it fits on two lines.
+`status` is `done`, `next`, `planned` or `at_risk`. Keep `step` under about 36 characters so it fits on two lines. `example` (optional) works as it does for stakeholders.
 
 ## criticalEvent
 
 ```json
 { "date": "2027-04-06", "label": "Q2 audit fieldwork starts" }
 ```
+
+`example` (optional) works as it does for stakeholders.
+
+## Example entries
+
+A new deal in the web app starts with example people (Jane Doe, Mary Sue, Gary Stew, John Roe, Sam Poe), an example plan dated from today, and an example critical event, so the map has shape before the rep has typed anything. Each carries `"example": true`:
+
+```json
+{ "id": "jane-doe", "name": "Jane Doe", "title": "CFO", "role": "Economic Buyer", "sentiment": "unknown",
+  "influence": 5, "engagement": 0, "example": true }
+```
+
+- The flag is optional and only ever `true` or `false`. Leaving it out means the entry is real.
+- The web app removes the flag as soon as the rep edits that entry: renaming a person, or changing any field of a plan step or the critical event. Its banner counts what is left and has a **Remove all examples** button, and export offers to leave examples out.
+- Rendered maps show example people in grey italics with "example" under their name, and say how many examples remain.
+- Claude never writes `example`. Everything Claude puts in a deal file comes from the user's material.
 
 ## Checks
 
@@ -101,7 +118,8 @@ Each signal is `{ "status": "confirmed" | "partial" | "missing", "evidence": "..
 - Every stakeholder has an `id` and a `name`, and ids are unique. `sentiment` is one of the four values, `influence` is a number from 1 to 5, and `engagement` is a number from 0 to 3.
 - Every plan step has a `step`, and `status` is one of the four values.
 - `criticalEvent`, if given, has a `label`.
+- Every `example`, if given, is `true` or `false`.
 
-These only produce notes: unknown signals (ignored), signals left out (shown as missing), an unknown `role` (no badge), unknown `covers` entries, and a `reportsTo` that matches no stakeholder.
+These only produce notes: example entries still in the deal (counted), unknown signals (ignored), signals left out (shown as missing), an unknown `role` (no badge), unknown `covers` entries, and a `reportsTo` that matches no stakeholder.
 
 Fields Deal Flow doesn't know are kept as they are. The web app saves, exports and imports them unchanged.

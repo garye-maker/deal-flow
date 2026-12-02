@@ -205,6 +205,10 @@
   .banner p { margin: 0; font-size: 15px; flex: 1 1 360px; }
   .tag { display: inline-block; background: var(--caution); color: var(--ink); font-weight: 900; font-size: 13px; border-radius: 6px; padding: 2px 8px 0; margin-right: 8px; letter-spacing: 0.02em; }
   .tag-ro { background: var(--rule); }
+  .tag-ex { background: var(--white); border: 2px dashed var(--ink-soft); padding: 0 6px 0; }
+  .banner-examples { background: #F6F8FB; border-bottom-style: dashed; border-bottom-width: 2px; }
+  .people .btn.is-example { border-style: dashed; }
+  .person-example { margin: 0 0 8px; font-size: 14px; color: var(--ink-soft); }
   .notice { background: #FBE7E6; color: #7E1C17; border-bottom: 2px solid var(--stop); }
   .notice .bar-in { font-weight: 700; font-size: 15px; }
 
@@ -261,6 +265,10 @@
   .dlg-in textarea { width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); border: 2px solid var(--rule); border-radius: 8px; padding: 8px 10px; resize: vertical; }
   .dlg-in textarea:focus-visible { border-color: var(--route); }
   .dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .choices { display: grid; gap: 10px; margin-top: 4px; }
+  .btn.choice { display: block; width: 100%; text-align: left; padding: 12px 16px 10px; white-space: normal; border-radius: 14px; }
+  .btn.choice strong { display: block; font-size: 16px; }
+  .btn.choice span { display: block; font-weight: 400; font-size: 14px; margin-top: 2px; }
   .dlg-check { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; margin: 4px 0 12px; }
   .dlg-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--route); flex: none; }
   .result { margin-top: 12px; padding: 12px 14px; border-radius: 10px; font-size: 15px; }
@@ -301,6 +309,7 @@
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     html, body { background: var(--white); }
     body { font-size: 12px; }
+    .banner-examples { border-bottom: 1px dashed var(--ink-soft); }
     .appbar, .notice, .banner .btn, .no-print, dialog, .method button[aria-pressed="false"], .board-tools, .editor { display: none !important; }
     .banner { border: 0; }
     .banner .bar-in { padding: 0 0 8px; }
@@ -385,6 +394,13 @@
     <button type="button" class="btn" id="mapPrintBtn">Print</button>
   </div>
 </div>
+<div class="banner banner-examples" id="exampleBanner" hidden>
+  <div class="bar-in">
+    <p><span class="tag tag-ex">EXAMPLES</span><span id="exampleText"></span></p>
+    <button type="button" class="btn" id="removeExamplesBtn">Remove all examples</button>
+  </div>
+</div>
+<datalist id="ownerList"></datalist>
 <input type="file" id="fileInput" accept=".json,application/json" hidden>
 <div class="wrap">
   <header class="masthead">
@@ -421,7 +437,7 @@
         <span class="k-done">Done</span><span class="k-next">Next</span><span class="k-risk">At risk</span><span class="k-plan">Planned</span>
       </div>
     </div>
-    <div class="route-scroll"><svg id="routeSvg" viewBox="0 0 1120 300" role="img" aria-labelledby="routeDesc"><desc id="routeDesc">Mutual action plan from first meeting to the customer's critical event.</desc></svg></div>
+    <div class="route-scroll"><svg id="routeSvg" viewBox="0 0 1120 322" role="img" aria-labelledby="routeDesc"><desc id="routeDesc">Mutual action plan from first meeting to the customer's critical event.</desc></svg></div>
     <div class="editor" id="planEditor" hidden></div>
   </section>
 
@@ -592,7 +608,11 @@
     var missing = SIGNAL_KEYS.slice().sort().filter(function (k) { return !Object.prototype.hasOwnProperty.call(signals, k); });
     if (missing.length) warnings.push("No entry for " + missing.join(", ") + " (shown as missing).");
 
-    var people = data.stakeholders, ids = [], whoById = [];
+    var people = data.stakeholders, ids = [], whoById = [], examples = 0;
+    function exampleFlag(v, label) {
+      if (present(v) && typeof v !== "boolean") problems.push(label + " must be true or false. Got " + got(v) + ".");
+      if (v === true) examples += 1;
+    }
     if (people !== null && people !== undefined && !Array.isArray(people)) { problems.push("stakeholders must be a list of people."); people = []; }
     (people || []).forEach(function (p, i) {
       var n = i + 1, where = "stakeholders[" + i + "]";
@@ -605,6 +625,7 @@
       if (present(p.sentiment) && !oneOf(p.sentiment, SENTIMENTS)) problems.push(who + "'s sentiment (" + where + ".sentiment) must be supporter, neutral, detractor or unknown. Got " + got(p.sentiment) + ".");
       if (present(p.influence) && !(isNum(p.influence) && p.influence >= 1 && p.influence <= 5)) problems.push(who + "'s influence (" + where + ".influence) must be a number from 1 to 5. Got " + got(p.influence) + ".");
       if (present(p.engagement) && !(isNum(p.engagement) && p.engagement >= 0 && p.engagement <= 3)) problems.push(who + "'s engagement (" + where + ".engagement) must be a number from 0 to 3. Got " + got(p.engagement) + ".");
+      exampleFlag(p.example, who + "'s example flag (" + where + ".example)");
       if (present(p.role) && !oneOf(p.role, ROLES)) warnings.push(who + "'s role " + got(p.role) + " isn't one of " + ROLES.slice(0, -1).join(", ") + " or User, so the map won't show a role badge.");
       if (present(p.covers)) {
         if (!Array.isArray(p.covers)) warnings.push(who + "'s covers should be a list of signal names.");
@@ -624,6 +645,7 @@
       checkDate(s.date, "Plan step " + n + "'s date (" + where + ".date)", problems);
       if (!nonEmpty(s.step)) problems.push("Plan step " + n + " (" + where + ".step) needs a short description.");
       if (present(s.status) && !oneOf(s.status, PLAN_STATUSES)) problems.push("Plan step " + n + "'s status (" + where + ".status) must be done, next, planned or at_risk. Got " + got(s.status) + ".");
+      exampleFlag(s.example, "Plan step " + n + "'s example flag (" + where + ".example)");
     });
 
     var ce = data.criticalEvent;
@@ -632,8 +654,10 @@
       else {
         checkDate(ce.date, "The critical event's date (criticalEvent.date)", problems);
         if (!nonEmpty(ce.label)) problems.push("The critical event (criticalEvent.label) needs a label.");
+        exampleFlag(ce.example, "The critical event's example flag (criticalEvent.example)");
       }
     }
+    if (examples) warnings.push("This deal still has " + examples + (examples === 1 ? " example entry" : " example entries") + ' (marked "example": true). Replace them with real people and steps from the deal, or remove them.');
     return { problems: problems, warnings: warnings };
   }
 
@@ -705,6 +729,7 @@
     if (current) {
       lines.push("", "CURRENT DEAL FILE",
         "Here is the deal file as it stands. Update it with what the new notes say, keep everything the notes don't change, and return the whole file.",
+        "Entries marked \"example\": true (such as Jane Doe or the starter plan steps) are made-up starters, not facts. Replace them with real people and steps from the notes, or leave them out. Never mark anything you write as an example.",
         JSON.stringify(current, null, 2));
     }
     lines.push("", "NOTES", "[Paste your call notes, emails or CRM fields below this line.]", "");
@@ -785,6 +810,68 @@
     var a = el("a", { href: url, download: name }); document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
+  // A new deal starts with example people and steps so the map has shape from the first second.
+  // Each is marked "example": true until the rep edits it, and the page says how many are left.
+  function addDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function starterDeal(owner) {
+    var d = blankDeal(), me = owner || "";
+    if (me) d.deal.owner = me;
+    var note = "Example person. Rename them to someone in your deal, or remove them.";
+    d.stakeholders = [
+      { id: "jane-doe", name: "Jane Doe", title: "CFO", role: "Economic Buyer", sentiment: "unknown", influence: 5, engagement: 0, notes: note, example: true },
+      { id: "mary-sue", name: "Mary Sue", title: "Controller", role: "Champion", sentiment: "unknown", influence: 4, engagement: 0, reportsTo: "jane-doe", notes: note, example: true },
+      { id: "gary-stew", name: "Gary Stew", title: "IT Director", role: "Technical Buyer", sentiment: "unknown", influence: 3, engagement: 0, notes: note, example: true },
+      { id: "john-roe", name: "John Roe", title: "Procurement Manager", role: "Procurement", sentiment: "unknown", influence: 2, engagement: 0, reportsTo: "jane-doe", notes: note, example: true },
+      { id: "sam-poe", name: "Sam Poe", title: "Team Lead", role: "User", sentiment: "unknown", influence: 2, engagement: 0, reportsTo: "mary-sue", notes: note, example: true }
+    ];
+    d.plan = [
+      { date: addDays(0), step: "Discovery call", owner: me, status: "next", example: true },
+      { date: addDays(7), step: "Demo to the team", owner: me, status: "planned", example: true },
+      { date: addDays(14), step: "Technical review with IT", owner: "Gary Stew", status: "planned", example: true },
+      { date: addDays(21), step: "Business case review with CFO", owner: "Mary Sue", status: "planned", example: true },
+      { date: addDays(35), step: "Security and legal review", owner: "John Roe", status: "planned", example: true },
+      { date: addDays(49), step: "Signature", owner: "Jane Doe", status: "planned", example: true }
+    ];
+    d.plan.forEach(function (st) { if (!st.owner) delete st.owner; });
+    d.criticalEvent = { date: addDays(90), label: "Go-live deadline", example: true };
+    return d;
+  }
+  function exampleCount(data) {
+    var n = 0;
+    (Array.isArray(data.stakeholders) ? data.stakeholders : []).forEach(function (x) { if (isObj(x) && x.example === true) n++; });
+    (Array.isArray(data.plan) ? data.plan : []).forEach(function (x) { if (isObj(x) && x.example === true) n++; });
+    if (isObj(data.criticalEvent) && data.criticalEvent.example === true) n++;
+    return n;
+  }
+  function withoutExamples(data) {
+    var gone = (Array.isArray(data.stakeholders) ? data.stakeholders : []).filter(function (x) { return isObj(x) && x.example === true; }).map(function (x) { return x.id; });
+    if (Array.isArray(data.stakeholders)) {
+      data.stakeholders = data.stakeholders.filter(function (x) { return !(isObj(x) && x.example === true); });
+      data.stakeholders.forEach(function (x) { if (isObj(x) && gone.indexOf(x.reportsTo) !== -1) delete x.reportsTo; });
+    }
+    if (Array.isArray(data.plan)) data.plan = data.plan.filter(function (x) { return !(isObj(x) && x.example === true); });
+    if (isObj(data.criticalEvent) && data.criticalEvent.example === true) delete data.criticalEvent;
+    return data;
+  }
+  // An AI answer never leaves the map empty: a section the answer leaves out keeps the
+  // example entries (from the deal being filled, or a fresh starter), still marked as examples.
+  function withPlaceholders(data, base) {
+    var starter = starterDeal((isObj(base.deal) && base.deal.owner) || store.owners()[0]);
+    function examplesOf(list) { return (Array.isArray(list) ? list : []).filter(function (x) { return isObj(x) && x.example === true; }); }
+    var kept = [];
+    if (!Array.isArray(data.stakeholders) || !data.stakeholders.length) {
+      var ppl = examplesOf(base.stakeholders); data.stakeholders = clone(ppl.length ? ppl : starter.stakeholders); kept.push("people");
+    }
+    if (!Array.isArray(data.plan) || !data.plan.length) {
+      var steps = examplesOf(base.plan); data.plan = clone(steps.length ? steps : starter.plan); kept.push("plan steps");
+    }
+    if (!isObj(data.criticalEvent)) {
+      data.criticalEvent = clone(isObj(base.criticalEvent) && base.criticalEvent.example === true ? base.criticalEvent : starter.criticalEvent); kept.push("critical event");
+    }
+    if (!isObj(data.deal)) data.deal = {};
+    if (!data.deal.owner && isObj(base.deal) && base.deal.owner) data.deal.owner = base.deal.owner;
+    return kept;
+  }
   function blankDeal() {
     var signals = {};
     SIGNAL_KEYS.forEach(function (k) { signals[k] = { status: "missing", evidence: "" }; });
@@ -821,6 +908,12 @@
       load: function (id) { try { var r = JSON.parse(get(PREFIX + "deal:" + id)); return r && isObj(r.data) ? r : null; } catch (e) { return null; } },
       save: function (rec) { rec.updated = new Date().toISOString(); return set(PREFIX + "deal:" + rec.id, JSON.stringify(rec)); },
       remove: function (id) { del(PREFIX + "deal:" + id); },
+      owners: function () { try { var o = JSON.parse(get(PREFIX + "owners")); return Array.isArray(o) ? o.filter(nonEmpty) : []; } catch (e) { return []; } },
+      rememberOwner: function (name) {
+        name = String(name || "").trim(); if (!name) return;
+        var list = this.owners().filter(function (n) { return n.toLowerCase() !== name.toLowerCase(); });
+        list.unshift(name); set(PREFIX + "owners", JSON.stringify(list.slice(0, 8)));
+      },
       getCurrent: function () { return get(PREFIX + "current"); },
       setCurrent: function (id) { set(PREFIX + "current", id); }
     };
@@ -903,7 +996,21 @@
       grid.appendChild(field("Currency", inputFor(d, "currency", "text", { maxlength: "3", placeholder: "USD", autocomplete: "off" })));
       grid.appendChild(field("Stage", inputFor(d, "stage", "text", { placeholder: "e.g. Evaluation", autocomplete: "off" })));
       grid.appendChild(field("Close date", inputFor(d, "closeDate", "date")));
-      grid.appendChild(field("Owner", inputFor(d, "owner", "text", { autocomplete: "off" })));
+      var ownerIn = inputFor(d, "owner", "text", { autocomplete: "off", list: "ownerList", placeholder: "Your name", "data-key": "dealOwner" });
+      var prevOwner = d.owner || "";
+      ownerIn.addEventListener("change", function () {
+        // Steps the rep owned follow their name; starter steps waiting for an owner get it.
+        var now = ownerIn.value.trim(), moved = false;
+        (Array.isArray(S.data.plan) ? S.data.plan : []).forEach(function (st) {
+          if (!isObj(st) || !now) return;
+          if ((prevOwner && st.owner === prevOwner) || (!nonEmpty(st.owner) && st.example === true && /^(Discovery call|Demo to the team)$/.test(st.step))) { st.owner = now; moved = true; }
+        });
+        prevOwner = now;
+        if (canEdit()) store.rememberOwner(now);
+        if (moved) { changed(); renderPlanEditor(); }
+        refreshOwnerList();
+      });
+      grid.appendChild(field("Owner", ownerIn));
       grid.appendChild(field("Product", inputFor(d, "product", "text", { autocomplete: "off" })));
       left.appendChild(grid);
       return;
@@ -1152,8 +1259,9 @@
         g.appendChild(svg("text", { x: bx, y: by + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: COLORS.white }, ROLE_SHORT[p.role]));
       }
       var nameY = q.above ? q.y - q.size - 24 : q.y + q.size + 18;
-      g.appendChild(svg("text", { x: q.x, y: nameY, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: COLORS.ink }, p.name || "Unnamed"));
-      g.appendChild(svg("text", { x: q.x, y: nameY + 16, "text-anchor": "middle", "font-size": 12, fill: "#3C4C61" }, p.title || ""));
+      var ex = p.example === true;
+      g.appendChild(svg("text", { x: q.x, y: nameY, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: ex ? COLORS.muted : COLORS.ink, "font-style": ex ? "italic" : "normal" }, p.name || "Unnamed"));
+      g.appendChild(svg("text", { x: q.x, y: nameY + 16, "text-anchor": "middle", "font-size": 12, fill: "#3C4C61" }, ex ? (p.title ? p.title + ", example" : "Example") : (p.title || "")));
       g.addEventListener("click", function () { selectPerson(p.id); });
       g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selectPerson(p.id); } });
       root.appendChild(g);
@@ -1180,7 +1288,7 @@
     card.hidden = !p;
     if (!p) return;
     card.appendChild(el("h3", null, p.name || "Unnamed"));
-    card.appendChild(el("p", { "class": "person-meta" }, [p.title, p.role, SENTIMENT_TEXT[p.sentiment] || "Unknown", ENGAGEMENT_TEXT[clampNum(p.engagement, 0, 3, 0)]].filter(Boolean).join(", ")));
+    card.appendChild(el("p", { "class": "person-meta" }, [p.example === true ? "Example person" : null, p.title, p.role, SENTIMENT_TEXT[p.sentiment] || "Unknown", ENGAGEMENT_TEXT[clampNum(p.engagement, 0, 3, 0)]].filter(Boolean).join(", ")));
     card.appendChild(el("p", null, p.notes || "No notes yet."));
     var names = [];
     METHODS[S.method].elements.forEach(function (e) { if (coversOf(p).indexOf(e.sig) !== -1 && names.indexOf(e.name) === -1) names.push(e.name); });
@@ -1194,7 +1302,7 @@
     var box = $("people"); box.innerHTML = ""; box.hidden = !S.editing;
     if (!S.editing) return;
     people().forEach(function (p) {
-      var b = el("button", { type: "button", "class": "btn btn-small", "aria-pressed": String(p.id === S.person) }, p.name || "Unnamed");
+      var b = el("button", { type: "button", "class": "btn btn-small" + (p.example === true ? " is-example" : ""), "aria-pressed": String(p.id === S.person) }, p.name || "Unnamed");
       b.addEventListener("click", function () { selectPerson(p.id); });
       box.appendChild(b);
     });
@@ -1220,10 +1328,24 @@
       return;
     }
     card.appendChild(el("h3", null, "Edit stakeholder"));
+    if (p.example === true) card.appendChild(el("p", { "class": "person-example" }, "Example person: type the real name and they become part of your deal."));
     var form = el("div", { "class": "person-form" });
     function txt(label, key, attrs, cls) {
       var i = input("text", p[key], Object.assign({ "data-key": key }, attrs));
-      i.addEventListener("input", function () { p[key] = i.value; changed(); if (key === "name") renderPeopleNames(); });
+      i.addEventListener("input", function () {
+        var before = p[key];
+        p[key] = i.value;
+        if (key === "name") {
+          delete p.example;
+          // Plan steps this person owned follow the new name.
+          var moved = false;
+          (Array.isArray(S.data.plan) ? S.data.plan : []).forEach(function (st) { if (isObj(st) && nonEmpty(before) && st.owner === before) { st.owner = i.value; moved = true; } });
+          if (moved) renderPlanEditor();
+          var ex = card.querySelector(".person-example"); if (ex) ex.remove();
+        }
+        changed();
+        if (key === "name") renderPeopleNames();
+      });
       form.appendChild(field(label, i, cls));
       return i;
     }
@@ -1261,7 +1383,7 @@
   function renderPeopleNames() {
     // Keep the chip labels in step with a name being typed, without rebuilding the form.
     var chips = $("people").querySelectorAll("button[aria-pressed]");
-    people().forEach(function (p, i) { if (chips[i]) chips[i].textContent = p.name || "Unnamed"; });
+    people().forEach(function (p, i) { if (chips[i]) { chips[i].textContent = p.name || "Unnamed"; chips[i].classList.toggle("is-example", p.example === true); } });
   }
 
   function renderPlanEditor() {
@@ -1272,18 +1394,18 @@
     if (!Array.isArray(S.data.plan)) S.data.plan = [];
     S.data.plan.forEach(function (p, i) {
       if (!isObj(p)) return;
-      var row = el("div", { "class": "plan-row", "data-row": i });
+      var row = el("div", { "class": "plan-row" + (p.example === true ? " is-example" : ""), "data-row": i });
       var date = input("date", p.date);
-      date.addEventListener("input", function () { p.date = date.value; changed(); });
+      date.addEventListener("input", function () { p.date = date.value; delete p.example; changed(); });
       row.appendChild(field("Date", date));
       var step = input("text", p.step, { placeholder: "e.g. Business case review with CFO", autocomplete: "off" });
-      step.addEventListener("input", function () { p.step = step.value; changed(); });
+      step.addEventListener("input", function () { p.step = step.value; delete p.example; changed(); });
       row.appendChild(field("Step", step, "f-step"));
-      var owner = input("text", p.owner, { autocomplete: "off" });
-      owner.addEventListener("input", function () { if (owner.value) p.owner = owner.value; else delete p.owner; changed(); });
+      var owner = input("text", p.owner, { autocomplete: "off", list: "ownerList", placeholder: "Pick or type a name" });
+      owner.addEventListener("input", function () { if (owner.value) p.owner = owner.value; else delete p.owner; delete p.example; changed(); });
       row.appendChild(field("Owner", owner));
       var st = select(PLAN_STATUSES.map(function (s) { return [s, PLAN_TEXT[s]]; }), oneOf(p.status, PLAN_STATUSES) ? p.status : "planned");
-      st.addEventListener("change", function () { p.status = st.value; changed(); });
+      st.addEventListener("change", function () { p.status = st.value; delete p.example; changed(); });
       row.appendChild(field("Status", st));
       var rm = el("button", { type: "button", "class": "btn btn-small", "aria-label": "Remove step " + (i + 1) + (p.step ? ": " + p.step : "") }, "Remove");
       rm.addEventListener("click", function () { S.data.plan.splice(i, 1); changed(); renderPlanEditor(); $("addStep").focus(); });
@@ -1293,7 +1415,9 @@
     var actions = el("div", { "class": "editor-actions" });
     var add = el("button", { type: "button", "class": "btn btn-small btn-go", id: "addStep" }, "+ Add step");
     add.addEventListener("click", function () {
-      S.data.plan.push({ date: todayISO(), step: "", owner: "", status: "planned" });
+      var step = { date: todayISO(), step: "", status: "planned" };
+      if (nonEmpty(deal().owner)) step.owner = deal().owner;
+      S.data.plan.push(step);
       changed(); renderPlanEditor();
       var rows = $("planEditor").querySelectorAll(".plan-row .f-step input"); if (rows.length) rows[rows.length - 1].focus();
     });
@@ -1307,7 +1431,7 @@
     var cd = input("date", ce.date), cl = input("text", ce.label, { placeholder: "e.g. Q2 audit fieldwork starts", autocomplete: "off" });
     function upd() {
       if (!cd.value && !cl.value) delete S.data.criticalEvent;
-      else S.data.criticalEvent = Object.assign(isObj(S.data.criticalEvent) ? S.data.criticalEvent : {}, { date: cd.value, label: cl.value });
+      else { S.data.criticalEvent = Object.assign(isObj(S.data.criticalEvent) ? S.data.criticalEvent : {}, { date: cd.value, label: cl.value }); delete S.data.criticalEvent.example; }
       changed();
     }
     cd.addEventListener("input", upd); cl.addEventListener("input", upd);
@@ -1373,8 +1497,49 @@
     renderHealth(); renderBoard(); renderMoves(); renderPerson();
   }
 
+  // Names offered in every Owner field: the rep (remembered across deals on this device),
+  // anyone already used as an owner in this deal, and this deal's stakeholders.
+  function ownerNames() {
+    var names = [], seen = {};
+    function add(n) { n = String(n || "").trim(); if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = 1; names.push(n); } }
+    add(deal().owner);
+    if (canEdit()) store.owners().forEach(add);
+    (Array.isArray(S.data.plan) ? S.data.plan : []).forEach(function (st) { if (isObj(st)) add(st.owner); });
+    people().forEach(function (x) { add(x.name); });
+    return names;
+  }
+  function refreshOwnerList() {
+    var dl = $("ownerList"), names = ownerNames();
+    if (dl.getAttribute("data-names") === names.join("\n")) return;
+    dl.setAttribute("data-names", names.join("\n")); dl.innerHTML = "";
+    names.forEach(function (n) { dl.appendChild(el("option", { value: n })); });
+  }
+  function renderExamples() {
+    var n = exampleCount(S.data), banner = $("exampleBanner");
+    banner.hidden = !n || isSample();
+    if (!n) return;
+    var ppl = people().filter(function (x) { return x.example === true; }).length;
+    var parts = [];
+    if (ppl) parts.push(ppl + (ppl === 1 ? " example person" : " example people"));
+    if (n - ppl) parts.push((n - ppl) + (n - ppl === 1 ? " example step" : " example steps"));
+    $("exampleText").textContent = canEdit()
+      ? "This deal has " + parts.join(" and ") + " to get you started. In Edit, rename them to match your deal; anything you change stops being an example."
+      : "This map still has " + parts.join(" and ") + " that are not from the real deal.";
+    $("removeExamplesBtn").hidden = !canEdit();
+  }
+  function removeExamples() {
+    if (!canEdit()) return;
+    var n = exampleCount(S.data);
+    confirmDialog("Remove all " + n + " examples?", "Every example person and step still in this deal will be removed. People and steps you've edited stay.", "Remove examples", function () {
+      withoutExamples(S.data);
+      if (S.person && !people().some(function (x) { return x.id === S.person; })) S.person = null;
+      changed(); renderAll(); flash("Examples removed.");
+    });
+  }
+
   // Everything derived from the data, redrawn after each change without touching the edit fields.
   function refresh() {
+    refreshOwnerList(); renderExamples();
     renderHealth(); renderRoute(); renderOrbit(); renderMoves(); highlightCovers(); renderFooter();
     var d = deal();
     document.title = (d.account ? d.account + ": " : "") + (d.name || "Deal map");
@@ -1415,10 +1580,27 @@
     openDeal(rec.id);
     return rec;
   }
+  // A new deal always starts with the example committee and plan. The rep then
+  // edits them by hand (the default) or has their AI tool fill the deal from notes.
   function newDeal() {
-    addDeal(blankDeal(), true);
-    var n = $("dealNameInput"); if (n) { n.focus(); n.select(); }
+    var rec = addDeal(starterDeal(store.owners()[0]), true);
     window.scrollTo(0, 0);
+    function editByHand() { setTimeout(function () { var n = $("dealNameInput"); if (n) { n.focus(); n.select(); } }, 0); }
+    var examples = el("button", { type: "button", "class": "btn btn-go choice", id: "startExamples" });
+    examples.appendChild(el("strong", null, "Start from examples"));
+    examples.appendChild(el("span", null, "Type over the example names, titles and dates."));
+    examples.addEventListener("click", function () { closeDialog(); editByHand(); });
+    var ai = el("button", { type: "button", "class": "btn choice", id: "startAI" });
+    ai.appendChild(el("strong", null, "Fill from my notes with AI"));
+    ai.appendChild(el("span", null, "Paste call notes into your AI tool. Anything the notes don't cover keeps its example."));
+    ai.addEventListener("click", function () { S.fillTarget = rec.id; promptDialog(); });
+    var choices = el("div", { "class": "choices" }); choices.appendChild(examples); choices.appendChild(ai);
+    openDialog("Your new deal is ready", [
+      el("p", null, "It starts with an example buying committee and plan, so the map has shape right away. Make them yours:"),
+      choices
+    ], []);
+    examples.focus();
+    dlg.addEventListener("close", function onClose() { dlg.removeEventListener("close", onClose); if (!S.fillTarget) editByHand(); });
   }
   function copySample() {
     var d = clone(EMBEDDED);
@@ -1473,6 +1655,7 @@
     var ul = el("ul"); useful.forEach(function (w) { ul.appendChild(el("li", null, w)); }); d.appendChild(ul);
     return d;
   }
+  function listWords(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " or " + a[a.length - 1]; }
   function summary(data) {
     var n = function (a) { return Array.isArray(a) ? a.length : 0; };
     var filled = isObj(data.signals) ? Object.keys(data.signals).filter(function (k) { return SIGNAL_KEYS.indexOf(k) !== -1 && isObj(data.signals[k]) && data.signals[k].status !== "missing"; }).length : 0;
@@ -1500,8 +1683,18 @@
       $("picker").focus();
     });
   }
-  function exportDeal() {
+  function exportDeal(skipExampleCheck) {
+    var n = exampleCount(S.data);
+    if (n && !skipExampleCheck) {
+      openDialog("This deal still has examples", [
+        el("p", null, n + (n === 1 ? " example entry is" : " example entries are") + " still in this deal, like Jane Doe or the starter plan. They aren't from your real deal."),
+        el("p", null, "Remove them from the exported file, or keep them marked as examples.")
+      ], [{ label: "Cancel" }, { label: "Keep examples", run: function () { setTimeout(function () { exportDeal(true); }, 0); } },
+          { label: "Export without examples", cls: "btn-solid", id: "exportNoExamples", run: function () { setTimeout(function () { exportDeal("strip"); }, 0); } }]);
+      return;
+    }
     var data = clone(S.data);
+    if (skipExampleCheck === "strip") withoutExamples(data);
     if (canEdit()) data.asOf = todayISO();
     var v = validate(data);
     var name = slug((deal().account ? deal().account + "-" : "") + (deal().name || "deal")) + "-deal.json";
@@ -1575,6 +1768,9 @@
     var asNew = el("button", { type: "button", "class": "btn btn-go", id: "pasteNew", hidden: "" }, "Save as new deal");
     var replace = el("button", { type: "button", "class": "btn btn-solid", id: "pasteReplace", hidden: "" }, "Replace this deal");
     var checkBtn = el("button", { type: "button", "class": "btn btn-solid", id: "pasteCheck" }, "Check answer");
+    var filling = canEdit() && S.fillTarget === S.rec.id;
+    if (filling) { replace.textContent = "Fill this deal"; replace.className = "btn btn-go"; }
+    var finalData = null;
     function check() {
       out.innerHTML = ""; parsed = null; asNew.hidden = true; replace.hidden = true; checkBtn.hidden = false;
       var r = parseDealText(ta.value);
@@ -1585,18 +1781,27 @@
         return;
       }
       parsed = r.data;
-      out.appendChild(resultBox("good", "Looks good. " + summary(parsed)));
+      finalData = { mine: clone(parsed), fresh: clone(parsed) };
+      var keptMine = withPlaceholders(finalData.mine, canEdit() ? S.data : {});
+      withPlaceholders(finalData.fresh, {});
+      out.appendChild(resultBox("good", "Looks good. " + summary(finalData.mine)));
+      if (keptMine.length) out.appendChild(el("p", { "class": "result-note", id: "keptNote" }, "The answer has no " + listWords(keptMine) + ", so the examples stay there. Replace them as you learn more."));
       if (r.note) out.appendChild(el("p", { "class": "result-note" }, r.note));
       var w = warningNote(v.warnings); if (w) out.appendChild(w);
-      asNew.hidden = false; replace.hidden = !canEdit(); checkBtn.hidden = true;
-      asNew.focus();
+      asNew.hidden = filling; replace.hidden = !canEdit(); checkBtn.hidden = true;
+      (filling ? replace : asNew).focus();
     }
     checkBtn.addEventListener("click", check);
     ta.addEventListener("input", function () { if (parsed || out.firstChild) { parsed = null; asNew.hidden = true; replace.hidden = true; checkBtn.hidden = false; out.innerHTML = ""; } });
-    asNew.addEventListener("click", function () { if (!parsed) return; closeDialog(); var d = clone(parsed); d.asOf = todayISO(); addDeal(d, false); flash("Saved the AI's deal as a new deal."); });
+    asNew.addEventListener("click", function () { if (!parsed) return; closeDialog(); var d = clone(finalData.fresh); d.asOf = todayISO(); addDeal(d, false); flash("Saved the AI's deal as a new deal."); });
     replace.addEventListener("click", function () {
       if (!parsed || !canEdit()) return;
-      var d = clone(parsed);
+      var d = clone(finalData.mine);
+      if (filling) {
+        closeDialog(); S.fillTarget = null;
+        d.asOf = todayISO(); S.rec.data = d; S.data = d; S.editing = false; flushSave(); openDeal(S.rec.id); flash("Filled in from your notes.");
+        return;
+      }
       confirmDialog("Replace this deal?", "Everything in “" + dealLabel(S.data) + "” will be replaced with the AI's version. Export it first if you want to keep the old one.", "Replace", function () {
         d.asOf = todayISO(); S.rec.data = d; S.data = d; flushSave(); openDeal(S.rec.id); flash("Replaced with the AI's version.");
       });
@@ -1653,6 +1858,7 @@
     $("newBtn").addEventListener("click", newDeal);
     $("startBtn").addEventListener("click", newDeal);
     $("copySampleBtn").addEventListener("click", copySample);
+    $("removeExamplesBtn").addEventListener("click", removeExamples);
     $("editBtn").addEventListener("click", function () { setEditing(!S.editing); });
     $("showAll").addEventListener("change", function () { S.showAll = this.checked; renderBoard(); });
     $("menuBtn").addEventListener("click", function () {

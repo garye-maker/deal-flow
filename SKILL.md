@@ -33,6 +33,7 @@ All five methodologies read the same set of evidence (the *signals*), so one dea
 - **Evidence** is one or two sentences about what the buyer said or did, naming who said it and when if known. Write it in plain words, not CRM shorthand.
 - **next** is one concrete action with an owner and, ideally, a date. Leave it out for confirmed signals.
 - **Stakeholders** come only from the material. Influence (1–5) is how much their opinion moves the decision; engagement (0–3) is how much contact the seller has had. Use `unknown` sentiment when nobody knows where a person stands.
+- **Never set `"example": true`.** That flag marks the web app's made-up starter entries (Jane Doe, Mary Sue and the starter plan). If a file you're updating has entries marked as examples, replace them with real people and steps from the material, or drop them.
 - **Plan steps** are dated, in the customer's language where possible, with a status of `done`, `next`, `planned` or `at_risk`. Mark a step `at_risk` when it isn't booked or depends on a missing signal.
 
 ## Methodologies
