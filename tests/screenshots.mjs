@@ -43,6 +43,16 @@ await shot({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }, asy
   await p.evaluate((y) => window.scrollTo(0, y - 20), top);
   await p.screenshot({ path: path.join(DOCS, "deal-map-editing.png") });
 });
+// A brand-new deal: the example committee and plan a rep starts from.
+await shot({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }, async (p) => {
+  await p.click("#startBtn");
+  await p.fill(".account-input input", "Brightwater Logistics");
+  await p.fill("#dealNameInput", "Fleet telematics pilot");
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  const top = await p.locator(".grid").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  await p.evaluate((y) => window.scrollTo(0, y - 20), top);
+  await p.screenshot({ path: path.join(DOCS, "deal-map-new-deal.png") });
+});
 // Phone.
 await shot({ ...devices["iPhone 13"] }, async (p) => {
   await p.screenshot({ path: path.join(DOCS, "deal-map-mobile.png") });
@@ -50,4 +60,4 @@ await shot({ ...devices["iPhone 13"] }, async (p) => {
 
 await browser.close();
 server.kill();
-console.log("wrote docs/deal-map-hero.png, deal-map-full.png, deal-map-editing.png, deal-map-mobile.png");
+console.log("wrote docs/deal-map-hero.png, deal-map-full.png, deal-map-editing.png, deal-map-new-deal.png, deal-map-mobile.png");

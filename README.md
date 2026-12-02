@@ -39,6 +39,8 @@ The web app is one static page on GitHub Pages: plain HTML, CSS and JavaScript, 
 **How it works**
 
 - Choose **Start your own deal** (or **New deal**). The deal opens in edit mode with example people (Jane Doe, Mary Sue, Gary Stew, John Roe, Sam Poe) already on the committee map and an example plan dated from today, with owners filled in. Rename an example person and they become real; plan steps they own follow the new name. A banner counts the examples left and has **Remove all examples**, and export offers to leave them out, so a made-up name never reaches a forecast by accident.
+![A new deal: example people Jane Doe, Mary Sue, Gary Stew, John Roe and Sam Poe on the committee map, marked as examples, ready to rename](docs/deal-map-new-deal.png)
+
 - Every **Owner** field is a dropdown of the people in the deal plus you. Type your name as the deal owner once and it's remembered on this device: new deals start with you as owner, and new plan steps default to you.
 - Choose **Edit** on any deal. The map turns into a form in place: the deal facts become fields, each signal's status badge cycles between confirmed, partly there and missing when you click it, and you can write the evidence and next step under it. Plan steps and the critical event are edited under the path to close, and stakeholders under the buying committee. The score, forecast, route and committee map redraw as you type. Choose **Done** to go back to the clean map.
 - "Today" on the path to close is always the real date.
