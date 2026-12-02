@@ -134,6 +134,14 @@ def validate(data):
         problems.append("stakeholders must be a list of people.")
         people = []
     ids, who_by_index = [], []
+    examples = [0]
+
+    def example_flag(v, label):
+        if present(v) and not isinstance(v, bool):
+            problems.append(f"{label} must be true or false. Got {got(v)}.")
+        if v is True:
+            examples[0] += 1
+
     for i, p in enumerate(people or []):
         n, where = i + 1, f"stakeholders[{i}]"
         if not is_obj(p):
@@ -159,6 +167,7 @@ def validate(data):
         eng = p.get("engagement")
         if present(eng) and not (is_num(eng) and 0 <= eng <= 3):
             problems.append(f"{who}'s engagement ({where}.engagement) must be a number from 0 to 3. Got {got(eng)}.")
+        example_flag(p.get("example"), f"{who}'s example flag ({where}.example)")
         if present(p.get("role")) and not one_of(p["role"], ROLES):
             warnings.append(f"{who}'s role {got(p['role'])} isn't one of " + ", ".join(ROLES[:-1])
                             + " or User, so the map won't show a role badge.")
@@ -192,6 +201,7 @@ def validate(data):
         if present(step.get("status")) and not one_of(step["status"], PLAN_STATUSES):
             problems.append(f"Plan step {n}'s status ({where}.status) must be done, next, planned or at_risk. "
                             f"Got {got(step['status'])}.")
+        example_flag(step.get("example"), f"Plan step {n}'s example flag ({where}.example)")
 
     ce = data.get("criticalEvent")
     if ce is not None:
@@ -201,6 +211,11 @@ def validate(data):
             check_date(ce.get("date"), "The critical event's date (criticalEvent.date)", problems)
             if not non_empty(ce.get("label")):
                 problems.append("The critical event (criticalEvent.label) needs a label.")
+            example_flag(ce.get("example"), "The critical event's example flag (criticalEvent.example)")
+    if examples[0]:
+        n = examples[0]
+        warnings.append(f"This deal still has {n} " + ("example entry" if n == 1 else "example entries")
+                        + ' (marked "example": true). Replace them with real people and steps from the deal, or remove them.')
     return problems, warnings
 
 

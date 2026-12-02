@@ -132,11 +132,82 @@ await test("switching between all five methodologies re-scores the deal", async 
   await page.click('#methodButtons button[data-method="MEDDPICC"]');
 });
 
+await test("a new deal starts with example people and steps; owner fields offer a dropdown", async () => {
+  await page.click("#startBtn");
+  const rows = page.locator("#planEditor .plan-row");
+  const ownerOf = (i) => rows.nth(i).locator('input[list="ownerList"]');
+  assert.equal(await page.locator("#orbit .node").count(), 5);
+  const orbitText = await page.textContent("#orbit");
+  for (const n of ["Jane Doe", "Mary Sue", "Gary Stew", "John Roe", "Sam Poe"]) assert.ok(orbitText.includes(n), n + " on the map");
+  assert.equal(await rows.count(), 6);
+  assert.equal(await rows.nth(0).locator('input[type="date"]').inputValue(), today(), "starter plan is dated from today");
+  assert.ok(await page.isVisible("#exampleBanner"));
+  assert.match(await page.textContent("#exampleText"), /5 example people and 7 example steps/);
+  assert.match(await page.textContent("#routeSvg"), /Go-live deadline/);
+  // The rep types their name as deal owner: their starter steps take it, and every Owner field offers it.
+  const ownerIn = page.locator('[data-key="dealOwner"]');
+  await ownerIn.fill("Riley Rep"); await ownerIn.press("Tab");
+  assert.equal(await ownerOf(0).inputValue(), "Riley Rep");
+  assert.equal(await ownerOf(1).inputValue(), "Riley Rep");
+  const names = await page.$$eval("#ownerList option", (o) => o.map((x) => x.value));
+  for (const n of ["Riley Rep", "Mary Sue", "Jane Doe", "Gary Stew"]) assert.ok(names.includes(n), n + " missing from owner dropdown: " + names);
+  assert.equal(await ownerOf(2).getAttribute("list"), "ownerList");
+  // Renaming an example person makes them real, and the steps they own follow the new name.
+  await page.click('#people button:has-text("Mary Sue")');
+  assert.match(await page.textContent("#person"), /Example person/);
+  await page.fill("#personName", "Priya Patel");
+  assert.equal(await ownerOf(3).inputValue(), "Priya Patel");
+  assert.doesNotMatch(await page.textContent("#person"), /Example person/);
+  assert.match(await page.textContent("#exampleText"), /4 example people/);
+  assert.ok((await page.$$eval("#ownerList option", (o) => o.map((x) => x.value))).includes("Priya Patel"));
+  // The saved file marks what is still an example, and both validators note it.
+  await page.waitForFunction(() => document.getElementById("saveStatus").textContent === "Saved on this device");
+  const data = await page.evaluate(() => JSON.parse(localStorage.getItem("dealflow:v1:deal:" + localStorage.getItem("dealflow:v1:current"))).data);
+  assert.equal(data.stakeholders.find((p) => p.name === "Priya Patel").example, undefined);
+  assert.equal(data.stakeholders.find((p) => p.name === "Jane Doe").example, true);
+  assert.equal(data.plan[3].example, true, "a step whose owner followed a rename is still an example step");
+  const v = await page.evaluate((d) => window.DealFlow.validate(d), data);
+  assert.deepEqual(v.problems, []);
+  assert.ok(v.warnings.some((w) => /still has 11 example entries/.test(w)), v.warnings.join(" | "));
+  // Export asks before including examples, and can leave them out.
+  await menu(page, "export");
+  assert.match(await page.textContent("#dlg"), /still has examples/);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#exportNoExamples")]);
+  const out = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
+  assert.deepEqual(out.stakeholders.map((p) => p.name), ["Priya Patel"]);
+  assert.equal(out.stakeholders[0].reportsTo, undefined, "reports-to an example person is dropped with them");
+  assert.ok(!JSON.stringify(out).includes('"example"'));
+  assert.equal(out.deal.owner, "Riley Rep");
+  // The AI prompt tells the AI what examples are.
+  await menu(page, "prompt");
+  assert.match(await page.inputValue("#promptText"), /"example": true.*made-up starters/s);
+  await page.keyboard.press("Escape");
+  // A new step defaults to the deal owner.
+  await page.click("#addStep");
+  assert.equal(await ownerOf(6).inputValue(), "Riley Rep");
+  // The next new deal remembers who the rep is.
+  await page.click("#newBtn");
+  assert.equal(await page.locator('[data-key="dealOwner"]').inputValue(), "Riley Rep");
+  assert.equal(await ownerOf(0).inputValue(), "Riley Rep");
+  // Remove all examples clears the starters in one step.
+  await page.click("#removeExamplesBtn");
+  await page.click("#dlgActions .btn-danger");
+  assert.ok(await page.isHidden("#exampleBanner"));
+  assert.equal(await page.locator("#orbit .node").count(), 0);
+  assert.equal(await rows.count(), 0);
+  // Clean up both deals so the next tests start from the sample.
+  for (let i = 0; i < 2; i++) { await menu(page, "delete"); await page.click("#dlgActions .btn-danger"); }
+  assert.equal(await dealsInStorage(page), 0);
+});
+
 let dealId;
 await test("create a deal, edit every part of it, reload: it persisted", async () => {
   await page.click("#startBtn");
   assert.equal(await page.getAttribute("#editBtn", "aria-pressed"), "true");
   assert.ok(await page.isHidden("#sampleBanner"));
+  // Start from a clean slate: this test builds the committee and plan itself.
+  await page.click("#removeExamplesBtn");
+  await page.click("#dlgActions .btn-danger");
   await page.fill("#dealNameInput", "Fleet telematics pilot");
   await page.fill('.account-input input', "Brightwater Test Logistics");
   await page.fill('.edit-facts input[type="number"]', "56000");
@@ -391,6 +462,8 @@ await test("JavaScript and render.py validate identically", async () => {
     { deal: { name: "A" }, plan: "soon" }, { deal: { name: "A" }, plan: [null, { date: "2027-13-01", step: 4, status: "Done" }, { date: "2027-02-28", step: "ok" }] },
     { deal: { name: "A" }, criticalEvent: "April" }, { deal: { name: "A" }, criticalEvent: { label: "x".repeat(80) } },
     { deal: { name: "A", amount: 12.5 }, asOf: "", methodology: "" },
+    { deal: { name: "A" }, stakeholders: [{ id: "x", name: "X", example: "yes" }, { id: "y", name: "Y", example: true }], plan: [{ date: "2027-01-01", step: "s", example: true }, { date: "2027-01-01", step: "t", example: 1 }], criticalEvent: { date: "2027-01-01", label: "L", example: false } },
+    { deal: { name: "A" }, criticalEvent: { date: "2027-01-01", label: "L", example: true } },
   ];
   const file = path.join(OUT, "fixtures.json");
   fs.writeFileSync(file, JSON.stringify(fixtures));
