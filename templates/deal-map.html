@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="dealflow-mode" content="map">
+<meta name="dealflow-app" content="https://garye-maker.github.io/deal-flow/">
+<title>Deal map</title>
+<style>
+  /* Overpass, self-hosted (SIL Open Font License 1.1, see fonts/OFL.txt). No outside requests. */
+  @font-face { font-family: "Overpass"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/overpass-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Overpass"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/overpass-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Overpass"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/overpass-latin-700-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Overpass"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/overpass-latin-800-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Overpass"; font-style: normal; font-weight: 900; font-display: swap; src: url("fonts/overpass-latin-900-normal.woff2") format("woff2"); }
+  :root {
+    --paper: #EDF1F5;
+    --ink: #15253A;
+    --ink-soft: #3C4C61;
+    --muted: #7D8B9C;
+    --rule: #CDD5DF;
+    --white: #FFFFFF;
+    --route: #2453D4;
+    --go: #18936A;
+    --caution: #D99A00;
+    --stop: #D2413A;
+    --unknown: #A7B2BF;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Overpass", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 28px 48px; }
+  h1, h2, h3 { margin: 0; line-height: 1.1; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--route); outline-offset: 3px; border-radius: 6px; }
+
+  /* Masthead */
+  .masthead { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; padding-bottom: 24px; border-bottom: 6px solid var(--ink); }
+  .account { margin: 0 0 6px; font-weight: 700; color: var(--ink-soft); font-size: 18px; }
+  h1 { font-size: clamp(36px, 5.4vw, 64px); font-weight: 900; letter-spacing: -0.02em; max-width: 16ch; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 20px 0 0; }
+  .facts div { min-width: 110px; }
+  .facts dt { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .facts dd { margin: 0; font-size: 20px; font-weight: 800; }
+  .health { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; max-width: 360px; }
+  .dial { width: 112px; height: 112px; }
+  .dial .track { stroke: var(--rule); }
+  .dial .value { transition: stroke-dashoffset 600ms ease, stroke 300ms ease; }
+  .dial text { font-weight: 900; font-size: 34px; fill: var(--ink); }
+  .forecast-label { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0; }
+  .forecast { font-size: 26px; font-weight: 900; margin: 0; }
+  .forecast-why { margin: 4px 0 0; font-size: 14px; color: var(--ink-soft); line-height: 1.4; }
+
+  /* Methodology switcher */
+  .method { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 24px 0 8px; }
+  .method-label { font-weight: 700; margin-right: 6px; }
+  .method button {
+    border: 2px solid var(--ink); background: transparent; border-radius: 999px;
+    padding: 6px 16px 4px; font-weight: 800; cursor: pointer; font-size: 15px;
+  }
+  .method button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+  .method button:hover { background: rgba(21,37,58,0.08); }
+  .method button[aria-pressed="true"]:hover { background: var(--ink); }
+  .method-blurb { flex-basis: 100%; margin: 6px 0 0; color: var(--ink-soft); font-size: 15px; max-width: 75ch; }
+
+  /* Path to close: the signature element */
+  .route { margin: 28px 0 8px; }
+  .route h2, .panel h2, .moves h2 { font-size: 24px; font-weight: 800; }
+  .route-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  .route-key { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--ink-soft); }
+  .route-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--route); }
+  .route-key .k-done::before { background: var(--route); }
+  .route-key .k-next::before { background: var(--white); }
+  .route-key .k-risk::before { border-color: var(--stop); background: var(--white); }
+  .route-key .k-plan::before { border-color: var(--muted); background: var(--white); }
+  .route-scroll { overflow-x: auto; margin-top: 8px; }
+  #routeSvg { display: block; width: 100%; min-width: 820px; height: auto; }
+  #routeSvg text { font-family: inherit; }
+  .traveled { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 1.4s 0.2s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
+  /* Two panels */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; margin-top: 36px; }
+  .panel { border-top: 6px solid var(--ink); padding-top: 18px; }
+  .panel-sub { margin: 6px 0 16px; color: var(--ink-soft); font-size: 15px; }
+
+  /* Qualification board */
+  .board { list-style: none; margin: 0; padding: 0; }
+  .el { display: grid; grid-template-columns: 52px 1fr; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--rule); transition: background 200ms ease; }
+  .el.linked { background: rgba(36,83,212,0.08); box-shadow: -10px 0 0 rgba(36,83,212,0.08), 10px 0 0 rgba(36,83,212,0.08); }
+  .bullet {
+    width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center;
+    color: var(--white); font-weight: 900; font-size: 22px; line-height: 1;
+  }
+  .bullet.confirmed { background: var(--go); }
+  .bullet.partial { background: var(--caution); color: var(--ink); }
+  .bullet.missing { background: var(--white); color: var(--stop); border: 3px solid var(--stop); }
+  .el-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .el-name { font-weight: 800; font-size: 18px; }
+  .el-status { font-size: 13px; font-weight: 700; }
+  .el-status.confirmed { color: var(--go); }
+  .el-status.partial { color: #9A6C00; }
+  .el-status.missing { color: var(--stop); }
+  .el-evidence { margin: 2px 0 0; color: var(--ink-soft); font-size: 15px; }
+  .el-next { margin: 6px 0 0; font-size: 15px; font-weight: 600; }
+  .el-next b { font-weight: 800; }
+
+  /* Buying committee */
+  #orbit { width: 100%; height: auto; display: block; }
+  #orbit text { font-family: inherit; }
+  .node { cursor: pointer; }
+  .node:focus { outline: none; }
+  .node:focus-visible .node-ring { stroke-width: 7; }
+  .node.selected .halo { opacity: 1; }
+  .halo { opacity: 0; transition: opacity 200ms ease; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-soft); margin: 6px 0 0; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 3px solid; margin-right: 6px; vertical-align: -2px; background: var(--white); }
+  .lg-sup::before { border-color: var(--go) !important; }
+  .lg-neu::before { border-color: var(--caution) !important; }
+  .lg-det::before { border-color: var(--stop) !important; }
+  .lg-unk::before { border-color: var(--unknown) !important; }
+  .person { margin-top: 14px; padding: 16px 18px; background: var(--white); border-radius: 14px; border: 2px solid var(--ink); }
+  .person h3 { font-size: 20px; font-weight: 800; }
+  .person-meta { margin: 2px 0 8px; color: var(--ink-soft); font-size: 14px; }
+  .person p { margin: 0; font-size: 15px; }
+  .person-covers { margin-top: 8px !important; font-size: 14px !important; color: var(--route); font-weight: 700; }
+
+  /* Next moves */
+  .moves { margin-top: 40px; border-top: 6px solid var(--ink); padding-top: 18px; }
+  .moves ol { list-style: none; counter-reset: move; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .moves li { counter-increment: move; position: relative; padding-left: 56px; }
+  .moves li::before {
+    content: counter(move); position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%;
+    background: var(--route); color: var(--white); font-weight: 900; font-size: 20px; display: grid; place-items: center;
+  }
+  .move-what { margin: 0; font-weight: 700; font-size: 16px; }
+  .move-why { margin: 4px 0 0; color: var(--ink-soft); font-size: 14px; }
+  .all-clear { margin: 12px 0 0; font-weight: 700; color: var(--go); }
+
+  footer { margin-top: 44px; font-size: 13px; color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .masthead { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr; }
+    .moves ol { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .traveled { animation: none; stroke-dashoffset: 0; }
+    .dial .value, .el, .halo { transition: none; }
+  }
+
+  /* ---------- App: bars, buttons, menus ---------- */
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  [hidden] { display: none !important; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; border: 2px solid var(--ink); background: transparent; color: var(--ink);
+    border-radius: 999px; padding: 6px 14px 4px; font-weight: 800; font-size: 14px; line-height: 1.3; cursor: pointer; text-decoration: none; white-space: nowrap;
+  }
+  .btn:hover { background: rgba(21,37,58,0.08); }
+  .btn-solid { background: var(--ink); color: var(--white); }
+  .btn-solid:hover { background: var(--ink-soft); }
+  .btn-go { background: var(--route); border-color: var(--route); color: var(--white); }
+  .btn-go:hover { background: #1C44B3; border-color: #1C44B3; }
+  .btn-danger { background: var(--stop); border-color: var(--stop); color: var(--white); }
+  .btn-danger:hover { background: #B3342E; }
+  .btn-small { padding: 3px 10px 1px; font-size: 13px; }
+  .btn-big { padding: 10px 22px 8px; font-size: 17px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .appbar { background: var(--ink); color: var(--white); }
+  .appbar :focus-visible { outline-color: var(--white); }
+  .bar-in { max-width: 1180px; margin: 0 auto; padding: 10px 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .brand { white-space: nowrap; font-weight: 900; font-size: 17px; letter-spacing: 0.01em; margin-right: 6px; }
+  .appbar .btn { border-color: rgba(255,255,255,0.7); color: var(--white); }
+  .appbar .btn:hover { background: rgba(255,255,255,0.14); }
+  .appbar .btn[aria-pressed="true"] { background: var(--white); color: var(--ink); border-color: var(--white); }
+  .picker {
+    font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--white); border: 0; border-radius: 999px;
+    padding: 6px 12px 4px; max-width: 320px; min-width: 0; cursor: pointer;
+  }
+  .brand-short { display: none; }
+  .save-status { font-size: 13px; opacity: 0.85; min-width: 0; }
+  .privacy { margin-left: auto; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+  .privacy svg { flex: none; }
+  .menu { position: relative; }
+  .menu-list {
+    position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; min-width: 230px; padding: 6px; margin: 0; list-style: none;
+    background: var(--white); color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 10px 30px rgba(21,37,58,0.25);
+  }
+  .menu-list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 12px 6px; border-radius: 8px; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .menu-list button:hover:not(:disabled), .menu-list button:focus-visible { background: rgba(36,83,212,0.1); }
+  .menu-list button:disabled { color: var(--muted); cursor: not-allowed; }
+  .menu-list button.danger { color: var(--stop); }
+  .menu-list hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 6px; }
+  .menu-list :focus-visible { outline-color: var(--route); outline-offset: -2px; }
+
+  .banner { background: var(--white); border-bottom: 2px solid var(--ink); }
+  .banner .bar-in { padding-top: 14px; padding-bottom: 14px; gap: 10px 16px; }
+  .banner p { margin: 0; font-size: 15px; flex: 1 1 360px; }
+  .tag { display: inline-block; background: var(--caution); color: var(--ink); font-weight: 900; font-size: 13px; border-radius: 6px; padding: 2px 8px 0; margin-right: 8px; letter-spacing: 0.02em; }
+  .tag-ro { background: var(--rule); }
+  .notice { background: #FBE7E6; color: #7E1C17; border-bottom: 2px solid var(--stop); }
+  .notice .bar-in { font-weight: 700; font-size: 15px; }
+
+  /* ---------- Edit mode ---------- */
+  .field { display: block; min-width: 0; }
+  .field > span { display: block; font-size: 13px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
+  .input, .field input, .field select, .field textarea {
+    width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--white);
+    border: 2px solid var(--rule); border-radius: 8px; padding: 6px 9px 4px; min-width: 0; min-height: 38px;
+  }
+  .field textarea { resize: vertical; line-height: 1.4; min-height: 52px; }
+  .field input:hover, .field select:hover, .field textarea:hover { border-color: var(--muted); }
+  .field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible { border-color: var(--route); outline-offset: 1px; }
+  .edit-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 14px; }
+  .field-wide { grid-column: 1 / -1; }
+  .name-input input { font-size: clamp(28px, 4.2vw, 48px); font-weight: 900; letter-spacing: -0.02em; padding: 4px 10px 0; }
+  .account-input input { font-size: 18px; font-weight: 700; }
+  .status-btn {
+    font: inherit; font-size: 13px; font-weight: 800; background: var(--white); border: 2px solid currentColor; border-radius: 999px;
+    padding: 2px 10px 0; cursor: pointer;
+  }
+  .status-btn.confirmed { color: var(--go); }
+  .status-btn.partial { color: #9A6C00; }
+  .status-btn.missing { color: var(--stop); }
+  .status-btn::after { content: " \21BB"; font-weight: 700; }
+  .el-hint { margin: 0; font-size: 13px; color: var(--muted); }
+  .el .field { margin-top: 8px; }
+  .board-tools { display: flex; align-items: center; gap: 8px; margin: -6px 0 10px; font-size: 14px; font-weight: 700; }
+  .board-tools input { width: 18px; height: 18px; accent-color: var(--route); }
+  .editor { margin-top: 14px; padding: 16px 18px; background: var(--white); border: 2px solid var(--ink); border-radius: 14px; }
+  .editor h3 { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+  .editor-sub { margin: 0 0 8px; font-size: 14px; color: var(--ink-soft); }
+  .plan-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 140px 130px auto; gap: 8px 10px; align-items: end; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .plan-row > .btn, .ce-row > .btn { justify-self: start; margin-bottom: 6px; }
+  .plan-row:last-of-type { border-bottom: 0; }
+  .ce-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 8px 10px; align-items: end; margin-top: 8px; }
+  .editor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .people .btn[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+  .person-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 10px; }
+  .person .editor-actions { margin-top: 14px; }
+  .person-empty { margin: 0; color: var(--ink-soft); }
+
+  /* ---------- Dialogs ---------- */
+  dialog {
+    width: min(680px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 2px solid var(--ink); border-radius: 16px;
+    color: var(--ink); background: var(--white); box-shadow: 0 20px 60px rgba(21,37,58,0.35);
+  }
+  dialog::backdrop { background: rgba(21,37,58,0.5); }
+  .dlg-in { padding: 22px 24px 20px; }
+  .dlg-in h2 { font-size: 24px; font-weight: 900; margin-bottom: 10px; }
+  .dlg-in p { margin: 0 0 10px; font-size: 15px; }
+  .dlg-in ol.steps { margin: 0 0 12px; padding-left: 22px; font-size: 15px; }
+  .dlg-in textarea { width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); border: 2px solid var(--rule); border-radius: 8px; padding: 8px 10px; resize: vertical; }
+  .dlg-in textarea:focus-visible { border-color: var(--route); }
+  .dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .dlg-check { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; margin: 4px 0 12px; }
+  .dlg-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--route); flex: none; }
+  .result { margin-top: 12px; padding: 12px 14px; border-radius: 10px; font-size: 15px; }
+  .result ul { margin: 6px 0 0; padding-left: 20px; }
+  .result li { margin: 3px 0; }
+  .result-bad { background: #FBE7E6; color: #7E1C17; border: 2px solid var(--stop); }
+  .result-good { background: #E3F4EE; color: #0F5C42; border: 2px solid var(--go); }
+  .result-note { color: var(--ink-soft); font-size: 14px; }
+  .copied { color: var(--go); font-weight: 800; font-size: 14px; margin-right: auto; align-self: center; }
+
+  footer p { margin: 0 0 4px; }
+
+  @media (max-width: 900px) {
+    .plan-row { grid-template-columns: 1fr 1fr; }
+    .plan-row .f-step { grid-column: 1 / -1; order: -1; }
+    .ce-row { grid-template-columns: 1fr 1fr; }
+    .ce-row .f-label { grid-column: 1 / -1; order: -1; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 24px 16px 40px; }
+    .bar-in { padding-left: 16px; padding-right: 16px; }
+    .picker { max-width: 100%; flex: 1 1 100%; order: 1; }
+    .brand { flex: 1; }
+    .brand-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .brand-short { display: inline; }
+    .appbar .bar-in { gap: 8px 6px; }
+    .appbar .btn { padding: 6px 10px 4px; }
+    .menu-list { left: auto; right: 0; }
+    .privacy { margin-left: 0; order: 2; flex-basis: 100%; }
+    .save-status { order: 3; }
+    .person-form { grid-template-columns: 1fr; }
+    .moves li { padding-left: 52px; }
+  }
+
+  /* ---------- Print: one deal on Letter paper ---------- */
+  @media print {
+    @page { size: letter; margin: 0.45in; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    html, body { background: var(--white); }
+    body { font-size: 12px; }
+    .appbar, .notice, .banner .btn, .no-print, dialog, .method button[aria-pressed="false"], .board-tools, .editor { display: none !important; }
+    .banner { border: 0; }
+    .banner .bar-in { padding: 0 0 8px; }
+    .wrap { max-width: none; padding: 0; }
+    .masthead { padding-bottom: 12px; border-bottom-width: 4px; gap: 20px; }
+    h1 { font-size: 30px; max-width: none; }
+    .facts { margin-top: 10px; gap: 4px 24px; }
+    .facts dd { font-size: 15px; }
+    .dial { width: 84px; height: 84px; }
+    .forecast { font-size: 20px; }
+    .method { margin: 10px 0 0; }
+    .method button { padding: 2px 10px 0; font-size: 12px; }
+    .method-blurb { font-size: 12px; margin: 2px 0 0; }
+    .route { margin-top: 10px; break-inside: avoid; }
+    .route h2, .panel h2, .moves h2 { font-size: 18px; }
+    .route-scroll { overflow: visible; }
+    #routeSvg { min-width: 0; }
+    .traveled { animation: none !important; stroke-dashoffset: 0 !important; }
+    .grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 22px; margin-top: 12px; }
+    .panel { border-top-width: 4px; padding-top: 10px; }
+    .panel-sub { font-size: 11px; margin: 2px 0 6px; }
+    .el { grid-template-columns: 34px 1fr; gap: 10px; padding: 7px 0; break-inside: avoid; }
+    .bullet { width: 34px; height: 34px; font-size: 15px; border-radius: 8px; }
+    .el-name { font-size: 14px; }
+    .el-evidence, .el-next { font-size: 12px; }
+    .el.linked { background: none; box-shadow: none; }
+    .legend { font-size: 10px; gap: 2px 10px; }
+    .legend span::before { width: 8px; height: 8px; border-width: 2px; }
+    .person { padding: 10px 12px; break-inside: avoid; }
+    .person h3 { font-size: 15px; }
+    .person p { font-size: 12px; }
+    .moves { margin-top: 16px; padding-top: 10px; border-top-width: 4px; break-inside: avoid; }
+    .moves ol { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 8px; }
+    .moves li { padding-left: 38px; }
+    .moves li::before { width: 28px; height: 28px; font-size: 15px; }
+    .move-what { font-size: 13px; }
+    .move-why { font-size: 11px; }
+    footer { margin-top: 16px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="appbar" id="appbar" hidden>
+  <div class="bar-in">
+    <span class="brand"><span class="brand-full">Deal Flow</span><span class="brand-short" aria-hidden="true">DF</span></span>
+    <label class="sr-only" for="picker">Open a deal</label>
+    <select class="picker" id="picker"></select>
+    <button type="button" class="btn" id="newBtn">New deal</button>
+    <button type="button" class="btn" id="editBtn" aria-pressed="false">Edit</button>
+    <div class="menu">
+      <button type="button" class="btn" id="menuBtn" aria-expanded="false" aria-controls="menuList">Deal <span aria-hidden="true">&#9662;</span></button>
+      <ul class="menu-list" id="menuList" hidden>
+        <li><button type="button" data-act="rename">Rename&hellip;</button></li>
+        <li><button type="button" data-act="export">Export deal file (.json)</button></li>
+        <li><button type="button" data-act="import">Import deal file (.json)&hellip;</button></li>
+        <li><hr></li>
+        <li><button type="button" data-act="prompt">Copy AI prompt&hellip;</button></li>
+        <li><button type="button" data-act="paste">Paste AI result&hellip;</button></li>
+        <li><hr></li>
+        <li><button type="button" data-act="download">Download this deal (.html)</button></li>
+        <li><button type="button" data-act="print">Print or save as PDF</button></li>
+        <li><hr></li>
+        <li><button type="button" data-act="delete" class="danger">Delete deal&hellip;</button></li>
+      </ul>
+    </div>
+    <span class="save-status" id="saveStatus" role="status"></span>
+    <span class="privacy"><svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="7" width="12" height="8.5" rx="2" fill="currentColor"/><path d="M3.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Your deals stay on this device.</span>
+  </div>
+</div>
+<div class="notice" id="storageNotice" role="alert" hidden><div class="bar-in" id="storageText"></div></div>
+<div class="banner" id="sampleBanner" hidden>
+  <div class="bar-in">
+    <p><span class="tag">SAMPLE</span>Harborline Freight is a fictional deal, here to show how a map reads. You can look around and switch methodologies, but the sample can't be changed.</p>
+    <button type="button" class="btn btn-go btn-big" id="startBtn">Start your own deal</button>
+    <button type="button" class="btn" id="copySampleBtn">Edit a copy</button>
+  </div>
+</div>
+<div class="banner" id="mapBanner" hidden>
+  <div class="bar-in">
+    <p><span class="tag tag-ro">READ-ONLY</span>This deal map is a snapshot. Edit a copy in the Deal Flow web app; the deal is saved only in your browser.</p>
+    <a class="btn btn-go" id="editCopyLink" href="#">Edit a copy</a>
+    <button type="button" class="btn" id="mapPrintBtn">Print</button>
+  </div>
+</div>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+<div class="wrap">
+  <header class="masthead">
+    <div id="mastLeft">
+      <p class="account" id="account"></p>
+      <h1 id="dealName"></h1>
+      <dl class="facts" id="facts"></dl>
+    </div>
+    <div class="health" aria-live="polite">
+      <svg class="dial" viewBox="0 0 120 120" role="img" aria-labelledby="dialTitle">
+        <title id="dialTitle">Qualification score</title>
+        <circle class="track" cx="60" cy="60" r="50" fill="none" stroke-width="12"/>
+        <circle class="value" id="dialValue" cx="60" cy="60" r="50" fill="none" stroke-width="12" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+        <text id="dialText" x="60" y="72" text-anchor="middle">0</text>
+      </svg>
+      <div>
+        <p class="forecast-label" id="forecastLabel">Suggested forecast</p>
+        <p class="forecast" id="forecast"></p>
+        <p class="forecast-why" id="forecastWhy"></p>
+      </div>
+    </div>
+  </header>
+
+  <nav class="method" aria-label="Sales methodology">
+    <span class="method-label">Methodology</span>
+    <span id="methodButtons" style="display:contents"></span>
+    <p class="method-blurb" id="methodBlurb"></p>
+  </nav>
+
+  <section class="route" aria-labelledby="routeTitle">
+    <div class="route-head">
+      <h2 id="routeTitle">Path to close</h2>
+      <div class="route-key" aria-hidden="true">
+        <span class="k-done">Done</span><span class="k-next">Next</span><span class="k-risk">At risk</span><span class="k-plan">Planned</span>
+      </div>
+    </div>
+    <div class="route-scroll"><svg id="routeSvg" viewBox="0 0 1120 300" role="img" aria-labelledby="routeDesc"><desc id="routeDesc">Mutual action plan from first meeting to the customer's critical event.</desc></svg></div>
+    <div class="editor" id="planEditor" hidden></div>
+  </section>
+
+  <main class="grid">
+    <section class="panel" aria-labelledby="boardTitle">
+      <h2 id="boardTitle">Qualification</h2>
+      <p class="panel-sub" id="boardSub"></p>
+      <label class="board-tools" id="boardTools" hidden><input type="checkbox" id="showAll"> Show all 16 signals, so every methodology is filled in</label>
+      <ol class="board" id="board"></ol>
+    </section>
+    <section class="panel" aria-labelledby="committeeTitle">
+      <h2 id="committeeTitle">Buying committee</h2>
+      <p class="panel-sub">Closer to the center means more influence. Ring color shows where they stand; line weight shows how engaged they are with you. Select a person to see their notes.</p>
+      <svg id="orbit" viewBox="0 0 560 470" role="group" aria-label="Buying committee map"></svg>
+      <div class="legend" aria-hidden="true"><span class="lg-sup">Supporter</span><span class="lg-neu">Neutral</span><span class="lg-det">Detractor</span><span class="lg-unk">Unknown</span></div>
+      <div class="people" id="people" hidden></div>
+      <div class="person" id="person" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <section class="moves" aria-labelledby="movesTitle">
+    <h2 id="movesTitle">Next three moves</h2>
+    <ol id="moves"></ol>
+  </section>
+
+  <footer>
+    <p id="footer"></p>
+    <p>Methodology names belong to their respective owners. Deal Flow is not affiliated with them.</p>
+  </footer>
+</div>
+<dialog id="dlg" aria-labelledby="dlgTitle"><div class="dlg-in"><h2 id="dlgTitle"></h2><div id="dlgBody"></div><div class="dlg-actions" id="dlgActions"></div></div></dialog>
+
+<script id="deal-data" type="application/json">__DEAL_DATA__</script>
+<script>
+(function () {
+  "use strict";
+  // Captured before the script touches the page, so "Download this deal" can rebuild a clean copy.
+  var BOOT_HTML = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var COLORS = { route: "#2453D4", go: "#18936A", caution: "#D99A00", stop: "#D2413A", ink: "#15253A", muted: "#7D8B9C", rule: "#CDD5DF", unknown: "#A7B2BF", white: "#FFFFFF" };
+  function metaContent(n) { var m = document.querySelector('meta[name="' + n + '"]'); return m ? m.getAttribute("content") : null; }
+  var MODE = metaContent("dealflow-mode") === "app" ? "app" : "map";
+  var APP_URL = metaContent("dealflow-app") || "https://garye-maker.github.io/deal-flow/";
+
+  // Each methodology reads the same canonical signals, so switching never needs new data.
+  var METHODS = {
+    MEDDPICC: { blurb: "Metrics, economic buyer, decision criteria, decision process, paper process, identified pain, champion and competition.", elements: [
+      { k: "M", name: "Metrics", sig: "metrics", ask: "Agree a measurable outcome the buyer will sign off on." },
+      { k: "E", name: "Economic buyer", sig: "economic_buyer", ask: "Get time with the person who can approve the spend on their own." },
+      { k: "D", name: "Decision criteria", sig: "decision_criteria", ask: "Get the written criteria they will score vendors on." },
+      { k: "D", name: "Decision process", sig: "decision_process", ask: "Map who approves, in what order, by what date." },
+      { k: "P", name: "Paper process", sig: "paper_process", ask: "Find out what legal, security and procurement need, and how long each takes." },
+      { k: "I", name: "Identified pain", sig: "pain", ask: "Confirm the problem that is costing them money or risk today." },
+      { k: "C", name: "Champion", sig: "champion", ask: "Test whether someone will sell for you when you are not in the room." },
+      { k: "C", name: "Competition", sig: "competition", ask: "List every alternative, including doing nothing." } ] },
+    MEDDIC: { blurb: "Metrics, economic buyer, decision criteria, decision process, identified pain and champion.", elements: [
+      { k: "M", name: "Metrics", sig: "metrics", ask: "Agree a measurable outcome the buyer will sign off on." },
+      { k: "E", name: "Economic buyer", sig: "economic_buyer", ask: "Get time with the person who can approve the spend on their own." },
+      { k: "D", name: "Decision criteria", sig: "decision_criteria", ask: "Get the written criteria they will score vendors on." },
+      { k: "D", name: "Decision process", sig: "decision_process", ask: "Map who approves, in what order, by what date." },
+      { k: "I", name: "Identified pain", sig: "pain", ask: "Confirm the problem that is costing them money or risk today." },
+      { k: "C", name: "Champion", sig: "champion", ask: "Test whether someone will sell for you when you are not in the room." } ] },
+    BANT: { blurb: "Budget, authority, need and timeline: the quick screen for whether a deal is real.", elements: [
+      { k: "B", name: "Budget", sig: "budget", ask: "Confirm money is set aside and roughly how much." },
+      { k: "A", name: "Authority", sig: "economic_buyer", ask: "Identify and meet the person who signs." },
+      { k: "N", name: "Need", sig: "pain", ask: "Confirm the problem in the buyer's own words." },
+      { k: "T", name: "Timeline", sig: "timeline", ask: "Pin down the date they need this working, and why." } ] },
+    SPICED: { blurb: "Situation, pain, impact, critical event and decision: built for recurring-revenue sales.", elements: [
+      { k: "S", name: "Situation", sig: "situation", ask: "Document their current setup and the facts around it." },
+      { k: "P", name: "Pain", sig: "pain", ask: "Confirm the problem in the buyer's own words." },
+      { k: "I", name: "Impact", sig: "impact", ask: "Put a number on what the problem costs them." },
+      { k: "C", name: "Critical event", sig: "critical_event", ask: "Find the date after which waiting costs them something." },
+      { k: "D", name: "Decision", sig: "decision_process", ask: "Map who decides, how, and by when." } ] },
+    Challenger: { blurb: "Teach, tailor and take control, with a mobilizer inside the account pushing for change.", elements: [
+      { k: "Te", name: "Teach", sig: "insight", ask: "Bring an insight that changes how they see the problem." },
+      { k: "Ta", name: "Tailor", sig: "tailor", ask: "Shape the message to each stakeholder's goals." },
+      { k: "Tc", name: "Take control", sig: "take_control", ask: "Agree a mutual action plan the buyer owns too." },
+      { k: "Mo", name: "Mobilizer", sig: "champion", ask: "Find the person inside who will push for change." } ] }
+  };
+  var ORDER = ["MEDDPICC", "MEDDIC", "BANT", "SPICED", "Challenger"];
+  // Every signal in the deal file format (references/schema.md), in a sensible reading order.
+  var SIGNALS = [
+    { sig: "metrics", k: "M", name: "Metrics", ask: "The measurable outcome the buyer will sign off on." },
+    { sig: "economic_buyer", k: "EB", name: "Economic buyer", ask: "Who can approve the spend, and whether you have met them." },
+    { sig: "decision_criteria", k: "DC", name: "Decision criteria", ask: "What vendors will be scored on." },
+    { sig: "decision_process", k: "DP", name: "Decision process", ask: "Who approves, in what order, by when." },
+    { sig: "paper_process", k: "PP", name: "Paper process", ask: "Legal, security and procurement steps and their lead times." },
+    { sig: "pain", k: "P", name: "Pain", ask: "The problem costing the buyer money or risk today." },
+    { sig: "champion", k: "Ch", name: "Champion", ask: "Who sells internally when you aren't in the room." },
+    { sig: "competition", k: "Co", name: "Competition", ask: "Every alternative, including doing nothing." },
+    { sig: "budget", k: "B", name: "Budget", ask: "Whether money is set aside, and how much." },
+    { sig: "timeline", k: "T", name: "Timeline", ask: "When they need it working, and why." },
+    { sig: "situation", k: "S", name: "Situation", ask: "Their current setup and the facts around it." },
+    { sig: "impact", k: "I", name: "Impact", ask: "What the problem costs, in numbers." },
+    { sig: "critical_event", k: "CE", name: "Critical event", ask: "The date after which waiting costs them something." },
+    { sig: "insight", k: "In", name: "Insight (teach)", ask: "The idea you taught that reframed the problem." },
+    { sig: "tailor", k: "Ta", name: "Tailor", ask: "Whether the message is shaped for each stakeholder." },
+    { sig: "take_control", k: "TC", name: "Take control", ask: "Whether there is a mutual plan the buyer owns too." }
+  ];
+  var SIGNAL_KEYS = SIGNALS.map(function (s) { return s.sig; });
+  var STATUSES = ["confirmed", "partial", "missing"];
+  var STATUS_SCORE = { confirmed: 1, partial: 0.5, missing: 0 };
+  var STATUS_TEXT = { confirmed: "Confirmed", partial: "Partly there", missing: "Missing" };
+  var ROLES = ["Economic Buyer", "Champion", "Technical Buyer", "Procurement", "Influencer", "Blocker", "Coach", "User"];
+  var ROLE_COVERS = {
+    "Economic Buyer": ["economic_buyer", "budget", "metrics"],
+    "Champion": ["champion", "decision_process"],
+    "Technical Buyer": ["decision_criteria"],
+    "Procurement": ["paper_process"],
+    "Influencer": ["decision_process"],
+    "Blocker": ["competition"],
+    "Coach": ["champion"],
+    "User": ["pain"]
+  };
+  var ROLE_SHORT = { "Economic Buyer": "EB", "Champion": "CH", "Technical Buyer": "TB", "Procurement": "PR", "Influencer": "IN", "Blocker": "BL", "Coach": "CO", "User": "US" };
+  var SENTIMENTS = ["supporter", "neutral", "detractor", "unknown"];
+  var SENTIMENT = { supporter: COLORS.go, neutral: COLORS.caution, detractor: COLORS.stop, unknown: COLORS.unknown };
+  var SENTIMENT_TEXT = { supporter: "Supporter", neutral: "Neutral", detractor: "Detractor", unknown: "Unknown" };
+  var PLAN_STATUSES = ["done", "next", "planned", "at_risk"];
+  var PLAN_TEXT = { done: "Done", next: "Next", planned: "Planned", at_risk: "At risk" };
+  var ENGAGEMENT_TEXT = ["Not engaged yet", "Light contact", "Regular contact", "Deeply engaged"];
+  var INFLUENCE_TEXT = ["", "Minor", "Some", "Moderate", "Strong", "Decisive"];
+
+  // ===================================================================
+  // Validation. Mirrors validate() in scripts/render.py rule for rule and
+  // message for message; tests/run.mjs checks that the two agree.
+  // ===================================================================
+  function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function isNum(v) { return typeof v === "number" && isFinite(v); }
+  function present(v) { return v !== null && v !== undefined && v !== ""; }
+  function oneOf(v, list) { return typeof v === "string" && list.indexOf(v) !== -1; }
+  function nonEmpty(v) { return typeof v === "string" && v.trim() !== ""; }
+  function got(v) {
+    if (v === null || v === undefined) return "nothing";
+    var s = JSON.stringify(v);
+    return s.length > 40 ? s.slice(0, 37) + "..." : s;
+  }
+  function isDate(v) {
+    if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    var p = v.split("-").map(Number);
+    if (p[0] < 1000) return false;
+    var d = new Date(0); d.setUTCFullYear(p[0], p[1] - 1, p[2]);
+    return d.getUTCFullYear() === p[0] && d.getUTCMonth() === p[1] - 1 && d.getUTCDate() === p[2];
+  }
+  function checkDate(v, label, problems) {
+    if (!isDate(v)) problems.push(label + " must be a date written as YYYY-MM-DD, like 2027-01-23. Got " + got(v) + ".");
+  }
+  function validate(data) {
+    var problems = [], warnings = [];
+    if (!isObj(data)) { problems.push('The deal file must be one JSON object (it should start with "{").'); return { problems: problems, warnings: warnings }; }
+    var deal = data.deal;
+    if (deal !== null && deal !== undefined && !isObj(deal)) problems.push("deal must be an object holding the deal's facts, like its name and amount.");
+    else if (!isObj(deal) || !nonEmpty(deal.name)) problems.push("The deal needs a name: fill in deal.name.");
+    deal = isObj(deal) ? deal : {};
+    if (present(data.methodology) && !oneOf(data.methodology, ORDER)) problems.push("methodology must be one of MEDDPICC, MEDDIC, BANT, SPICED or Challenger. Got " + got(data.methodology) + ".");
+    if (present(data.asOf)) checkDate(data.asOf, "The as-of date (asOf)", problems);
+    if (present(deal.closeDate)) checkDate(deal.closeDate, "The close date (deal.closeDate)", problems);
+    if (present(deal.amount) && !isNum(deal.amount)) problems.push("The amount (deal.amount) must be a plain number like 142000, with no currency symbol or commas. Got " + got(deal.amount) + ".");
+
+    var signals = data.signals;
+    if (signals !== null && signals !== undefined && !isObj(signals)) { problems.push('signals must be an object with one entry per signal, like "pain": {"status": "partial", ...}.'); signals = {}; }
+    signals = signals || {};
+    Object.keys(signals).forEach(function (key) {
+      if (SIGNAL_KEYS.indexOf(key) === -1) { warnings.push('Signal "' + key + "\" isn't one Deal Flow knows, so it will be ignored."); return; }
+      var v = signals[key], status = isObj(v) ? v.status : v;
+      if (!oneOf(status, STATUSES)) problems.push('The status of signal "' + key + '" (signals.' + key + ".status) must be confirmed, partial or missing. Got " + got(status) + ".");
+    });
+    var missing = SIGNAL_KEYS.slice().sort().filter(function (k) { return !Object.prototype.hasOwnProperty.call(signals, k); });
+    if (missing.length) warnings.push("No entry for " + missing.join(", ") + " (shown as missing).");
+
+    var people = data.stakeholders, ids = [], whoById = [];
+    if (people !== null && people !== undefined && !Array.isArray(people)) { problems.push("stakeholders must be a list of people."); people = []; }
+    (people || []).forEach(function (p, i) {
+      var n = i + 1, where = "stakeholders[" + i + "]";
+      if (!isObj(p)) { problems.push("Stakeholder " + n + " (" + where + ") must be an object with an id and a name."); whoById.push(null); return; }
+      var who = nonEmpty(p.name) ? 'Stakeholder "' + p.name + '"' : "Stakeholder " + n;
+      whoById.push(who);
+      if (!nonEmpty(p.id) || !nonEmpty(p.name)) problems.push("Stakeholder " + n + " (" + where + ") needs both an id and a name.");
+      if (nonEmpty(p.id) && ids.indexOf(p.id) !== -1) problems.push("Stakeholder " + n + " (" + where + ') has the id "' + p.id + '", which another stakeholder already uses. Each id must be unique.');
+      if (nonEmpty(p.id)) ids.push(p.id);
+      if (present(p.sentiment) && !oneOf(p.sentiment, SENTIMENTS)) problems.push(who + "'s sentiment (" + where + ".sentiment) must be supporter, neutral, detractor or unknown. Got " + got(p.sentiment) + ".");
+      if (present(p.influence) && !(isNum(p.influence) && p.influence >= 1 && p.influence <= 5)) problems.push(who + "'s influence (" + where + ".influence) must be a number from 1 to 5. Got " + got(p.influence) + ".");
+      if (present(p.engagement) && !(isNum(p.engagement) && p.engagement >= 0 && p.engagement <= 3)) problems.push(who + "'s engagement (" + where + ".engagement) must be a number from 0 to 3. Got " + got(p.engagement) + ".");
+      if (present(p.role) && !oneOf(p.role, ROLES)) warnings.push(who + "'s role " + got(p.role) + " isn't one of " + ROLES.slice(0, -1).join(", ") + " or User, so the map won't show a role badge.");
+      if (present(p.covers)) {
+        if (!Array.isArray(p.covers)) warnings.push(who + "'s covers should be a list of signal names.");
+        else p.covers.forEach(function (c) { if (!oneOf(c, SIGNAL_KEYS)) warnings.push(who + " covers " + got(c) + ", which isn't a known signal."); });
+      }
+    });
+    (people || []).forEach(function (p, i) {
+      if (!isObj(p)) return;
+      if (present(p.reportsTo) && ids.indexOf(p.reportsTo) === -1) warnings.push(whoById[i] + " reports to " + got(p.reportsTo) + ", but no stakeholder has that id.");
+    });
+
+    var plan = data.plan;
+    if (plan !== null && plan !== undefined && !Array.isArray(plan)) { problems.push("plan must be a list of steps."); plan = []; }
+    (plan || []).forEach(function (s, i) {
+      var n = i + 1, where = "plan[" + i + "]";
+      if (!isObj(s)) { problems.push("Plan step " + n + " (" + where + ") must be an object with a date, a step and a status."); return; }
+      checkDate(s.date, "Plan step " + n + "'s date (" + where + ".date)", problems);
+      if (!nonEmpty(s.step)) problems.push("Plan step " + n + " (" + where + ".step) needs a short description.");
+      if (present(s.status) && !oneOf(s.status, PLAN_STATUSES)) problems.push("Plan step " + n + "'s status (" + where + ".status) must be done, next, planned or at_risk. Got " + got(s.status) + ".");
+    });
+
+    var ce = data.criticalEvent;
+    if (ce !== null && ce !== undefined) {
+      if (!isObj(ce)) problems.push("criticalEvent must be an object with a date and a label.");
+      else {
+        checkDate(ce.date, "The critical event's date (criticalEvent.date)", problems);
+        if (!nonEmpty(ce.label)) problems.push("The critical event (criticalEvent.label) needs a label.");
+      }
+    }
+    return { problems: problems, warnings: warnings };
+  }
+
+  // Reads an AI answer or a deal file: tolerates code fences and a sentence before or after the JSON.
+  function parseDealText(text) {
+    var t = String(text == null ? "" : text).replace(/^\uFEFF/, "").trim();
+    if (!t) return { error: "There's nothing to read yet. Paste the AI's answer into the box first." };
+    var fence = t.match(/```[A-Za-z]*[ \t]*\r?\n?([\s\S]*?)```/);
+    if (fence) t = fence[1].trim();
+    if (t.charAt(0) === "[") return { error: "This is a list, but a deal file is one JSON object that starts with {. Ask the AI to return a single deal object." };
+    var a = t.indexOf("{"), b = t.lastIndexOf("}");
+    if (a === -1 || b < a) return { error: "There's no JSON object in what you pasted. A deal file starts with { and ends with }. Ask the AI to reply with the JSON only." };
+    var core = t.slice(a, b + 1);
+    try { return { data: JSON.parse(core) }; } catch (e1) {
+      var straight = core.replace(/[“”]/g, '"');
+      try { return { data: JSON.parse(straight), note: "Curly quotes were changed to straight quotes so the answer could be read." }; } catch (e2) { /* fall through */ }
+      return { error: "The answer isn't valid JSON, so it can't be read. " + whereInJson(e1, core) + "Ask the AI to fix the JSON and reply with the JSON only. If the answer was cut off, ask it to continue." };
+    }
+  }
+  function whereInJson(err, text) {
+    var m = String(err && err.message).match(/position (\d+)/);
+    if (!m) return "";
+    var pos = Math.min(+m[1], text.length), before = text.slice(0, pos), line = before.split("\n").length;
+    var lineText = text.split("\n")[line - 1] || "";
+    lineText = lineText.trim(); if (lineText.length > 70) lineText = lineText.slice(0, 67) + "...";
+    return "The problem is near line " + line + (lineText ? ": " + lineText : "") + ". ";
+  }
+
+  // ===================================================================
+  // The AI prompt. The rules repeat SKILL.md's "Rules for the evidence".
+  // ===================================================================
+  function buildPrompt(current) {
+    var today = todayISO();
+    var lines = [
+      "You are filling in a Deal Flow deal file from a salesperson's notes about one sales opportunity. Deal Flow turns the file into a deal map that shows qualification gaps, the buying committee and the path to close.",
+      "",
+      "RULES FOR THE EVIDENCE",
+      "- Never invent anything. No made-up people, titles, numbers, dates or quotes. If the notes don't say it, the signal's status is \"missing\" and its evidence is an empty string.",
+      "- Statuses:",
+      "  - \"confirmed\": the buyer said or showed it, and it is in writing or backed by a second person.",
+      "  - \"partial\": one person said it, or the seller is inferring it.",
+      "  - \"missing\": no evidence.",
+      "- \"evidence\" is one or two sentences about what the buyer said or did, naming who said it and when if known. Write it in plain words, not CRM shorthand.",
+      "- \"next\" is one concrete action with an owner and, ideally, a date. Leave it out for confirmed signals.",
+      "- Stakeholders come only from the notes. \"influence\" (1-5) is how much their opinion moves the decision; \"engagement\" (0-3) is how much contact the seller has had. Use \"unknown\" sentiment when nobody knows where a person stands.",
+      "- Plan steps are dated, in the customer's language where possible, with a status of \"done\", \"next\", \"planned\" or \"at_risk\". Mark a step \"at_risk\" when it isn't booked or depends on a missing signal. Keep each step under about 36 characters.",
+      "",
+      "FORMAT",
+      "Reply with JSON only: one JSON object and nothing else. No explanation, no markdown, no comments.",
+      "Write every date as YYYY-MM-DD. Today is " + today + "; use it for \"asOf\". Write \"amount\" as a plain number with no currency symbol or commas. Leave out any deal field the notes don't give.",
+      "Include all 16 signals: " + SIGNAL_KEYS.join(", ") + ".",
+      "What each signal captures:"
+    ];
+    SIGNALS.forEach(function (s) { lines.push("- " + s.sig + ": " + s.ask); });
+    lines.push(
+      "Stakeholder \"role\" is one of: " + ROLES.join(", ") + ". \"sentiment\" is one of: supporter, neutral, detractor, unknown. \"reportsTo\" is another stakeholder's id. \"covers\" lists the signals this person speaks to.",
+      "\"methodology\" is one of: " + ORDER.join(", ") + " (MEDDPICC if the notes don't say).",
+      "",
+      "Use exactly this structure:",
+      JSON.stringify({
+        methodology: "MEDDPICC", asOf: today,
+        deal: { name: "", account: "", amount: 0, currency: "USD", stage: "", closeDate: "YYYY-MM-DD", owner: "", product: "" },
+        signals: { metrics: { status: "partial", evidence: "", next: "" }, economic_buyer: { status: "missing", evidence: "", next: "" }, "...": "one entry for each of the 16 signals" },
+        stakeholders: [{ id: "short-lowercase-id", name: "", title: "", role: "Champion", sentiment: "supporter", influence: 4, engagement: 3, reportsTo: "another-id", notes: "", covers: ["champion"] }],
+        plan: [{ date: "YYYY-MM-DD", step: "", owner: "", status: "next" }],
+        criticalEvent: { date: "YYYY-MM-DD", label: "" }
+      }, null, 2)
+    );
+    if (current) {
+      lines.push("", "CURRENT DEAL FILE",
+        "Here is the deal file as it stands. Update it with what the new notes say, keep everything the notes don't change, and return the whole file.",
+        JSON.stringify(current, null, 2));
+    }
+    lines.push("", "NOTES", "[Paste your call notes, emails or CRM fields below this line.]", "");
+    return lines.join("\n");
+  }
+
+  // ===================================================================
+  // Small helpers
+  // ===================================================================
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (a) { if (attrs[a] != null) n.setAttribute(a, attrs[a]); });
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function svg(tag, attrs, text) {
+    var n = document.createElementNS(SVGNS, tag);
+    if (attrs) Object.keys(attrs).forEach(function (a) { n.setAttribute(a, attrs[a]); });
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function $(id) { return document.getElementById(id); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function todayISO() { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseDate(s) { var p = String(s).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function fmtDate(s, withYear) {
+    var opts = { month: "short", day: "numeric", timeZone: "UTC" };
+    if (withYear) opts.year = "numeric";
+    return parseDate(s).toLocaleDateString("en-US", opts);
+  }
+  function money(n, cur) {
+    try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur || "USD", maximumFractionDigits: 0 }).format(n); }
+    catch (e) { return String(n); }
+  }
+  function initials(name) { return String(name || "").trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase() || "?"; }
+  function slug(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "deal"; }
+  function dealLabel(d) {
+    var deal = (d && d.deal) || {};
+    return (deal.account ? deal.account + " – " : "") + (deal.name || "Untitled deal");
+  }
+  function wrapWords(text, max) {
+    var words = String(text).split(" "), lines = [], cur = "";
+    words.forEach(function (w) { if ((cur + " " + w).trim().length > max && cur) { lines.push(cur); cur = w; } else { cur = (cur + " " + w).trim(); } });
+    if (cur) lines.push(cur);
+    return lines.slice(0, 2);
+  }
+  var uidN = 0;
+  function uid(p) { uidN += 1; return (p || "f") + uidN; }
+  function field(label, control, cls) {
+    var wrap = el("label", { "class": "field" + (cls ? " " + cls : "") });
+    wrap.appendChild(el("span", null, label));
+    wrap.appendChild(control);
+    return wrap;
+  }
+  function input(type, value, attrs) {
+    var i = el("input", attrs); i.type = type; i.value = value == null ? "" : value; return i;
+  }
+  function select(options, value) {
+    var s = el("select");
+    options.forEach(function (o) { var opt = el("option", { value: o[0] }, o[1]); if (String(o[0]) === String(value == null ? "" : value)) opt.selected = true; s.appendChild(opt); });
+    return s;
+  }
+  function textarea(value, attrs) { var t = el("textarea", attrs); t.value = value || ""; return t; }
+  function b64urlEncode(str) {
+    var bytes = new TextEncoder().encode(str), bin = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function b64urlDecode(s) {
+    var b = s.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "=";
+    var bin = atob(b), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function downloadFile(name, text, type) {
+    var url = URL.createObjectURL(new Blob([text], { type: type }));
+    var a = el("a", { href: url, download: name }); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  function blankDeal() {
+    var signals = {};
+    SIGNAL_KEYS.forEach(function (k) { signals[k] = { status: "missing", evidence: "" }; });
+    return { methodology: "MEDDPICC", asOf: todayISO(), deal: { name: "Untitled deal", currency: "USD" }, signals: signals, stakeholders: [], plan: [] };
+  }
+
+  // ===================================================================
+  // Storage: localStorage under a versioned prefix, with an in-memory
+  // fallback (and a plain warning) when the browser blocks storage.
+  // ===================================================================
+  var PREFIX = "dealflow:v1:";
+  var SAMPLE_ID = "__sample__";
+  var store = (function () {
+    var ok = false, mem = {};
+    try { var k = PREFIX + "probe"; window.localStorage.setItem(k, "1"); window.localStorage.removeItem(k); ok = true; } catch (e) { ok = false; }
+    function get(key) { if (!ok) return mem[key] == null ? null : mem[key]; try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+    function set(key, val) {
+      if (!ok) { mem[key] = val; return true; }
+      try { window.localStorage.setItem(key, val); return true; } catch (e) { return false; }
+    }
+    function del(key) { if (!ok) { delete mem[key]; return; } try { window.localStorage.removeItem(key); } catch (e) { /* ignore */ } }
+    function keys() {
+      if (!ok) return Object.keys(mem);
+      var out = []; try { for (var i = 0; i < window.localStorage.length; i++) out.push(window.localStorage.key(i)); } catch (e) { /* ignore */ }
+      return out;
+    }
+    return {
+      ok: ok,
+      list: function () {
+        return keys().filter(function (k) { return k && k.indexOf(PREFIX + "deal:") === 0; }).map(function (k) {
+          try { var r = JSON.parse(get(k)); return r && r.id && isObj(r.data) ? r : null; } catch (e) { return null; }
+        }).filter(Boolean).sort(function (a, b) { return (b.updated || "").localeCompare(a.updated || ""); });
+      },
+      load: function (id) { try { var r = JSON.parse(get(PREFIX + "deal:" + id)); return r && isObj(r.data) ? r : null; } catch (e) { return null; } },
+      save: function (rec) { rec.updated = new Date().toISOString(); return set(PREFIX + "deal:" + rec.id, JSON.stringify(rec)); },
+      remove: function (id) { del(PREFIX + "deal:" + id); },
+      getCurrent: function () { return get(PREFIX + "current"); },
+      setCurrent: function (id) { set(PREFIX + "current", id); }
+    };
+  })();
+  function newId() { return "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  // ===================================================================
+  // State
+  // ===================================================================
+  var EMBEDDED = null;
+  try { EMBEDDED = JSON.parse($("deal-data").textContent); if (!isObj(EMBEDDED)) EMBEDDED = null; } catch (e) { EMBEDDED = null; }
+  var S = {
+    rec: null,          // the open saved deal {id, created, updated, data}, or null for the sample / an embedded map
+    data: null,         // the deal file being shown
+    editing: false,
+    method: "MEDDPICC",
+    person: null,
+    showAll: false
+  };
+  var firstRouteDraw = true;
+  function isSample() { return MODE === "app" && !S.rec; }
+  function canEdit() { return MODE === "app" && !!S.rec; }
+  function deal() { if (!isObj(S.data.deal)) S.data.deal = {}; return S.data.deal; }
+  function people() { return Array.isArray(S.data.stakeholders) ? S.data.stakeholders.filter(isObj) : []; }
+  function sig(key) {
+    var s = isObj(S.data.signals) ? S.data.signals[key] : null;
+    if (!isObj(s) || !STATUS_SCORE.hasOwnProperty(s.status)) return { status: "missing", evidence: "", next: "" };
+    return s;
+  }
+  function editableSig(key) {
+    if (!isObj(S.data.signals)) S.data.signals = {};
+    var s = S.data.signals[key];
+    if (!isObj(s)) s = S.data.signals[key] = { status: "missing", evidence: "" };
+    if (!STATUS_SCORE.hasOwnProperty(s.status)) s.status = "missing";
+    return s;
+  }
+  // Saved deals use the real date for "Today"; the sample and read-only maps are snapshots, so they keep asOf.
+  function today() { return canEdit() ? todayISO() : (isDate(S.data.asOf) ? S.data.asOf : null); }
+
+  // ===================================================================
+  // Saving
+  // ===================================================================
+  var saveTimer = null;
+  function changed() {
+    if (!canEdit()) return;
+    S.data.asOf = todayISO();
+    $("saveStatus").textContent = "Saving…";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 300);
+    refresh();
+  }
+  function flushSave() {
+    clearTimeout(saveTimer); saveTimer = null;
+    if (!S.rec) return;
+    S.rec.data = S.data;
+    var ok = store.save(S.rec);
+    if (!ok) {
+      showNotice("This browser refused to save the latest change; it may be out of storage space. Export your deal to a file so you don't lose work.");
+      $("saveStatus").textContent = "Not saved";
+    } else {
+      $("saveStatus").textContent = store.ok ? "Saved on this device" : "Not saved: storage is blocked";
+    }
+    renderPicker();
+  }
+  window.addEventListener("pagehide", function () { if (saveTimer) flushSave(); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && saveTimer) flushSave(); });
+  function showNotice(text) { $("storageText").textContent = text; $("storageNotice").hidden = false; }
+
+  // ===================================================================
+  // Rendering: view parts
+  // ===================================================================
+  function renderMasthead() {
+    var d = deal(), left = $("mastLeft");
+    left.innerHTML = "";
+    if (S.editing) {
+      left.appendChild(field("Account", inputFor(d, "account", "text", { placeholder: "e.g. Harborline Freight Co.", autocomplete: "off" }), "account-input"));
+      left.appendChild(field("Deal name", inputFor(d, "name", "text", { placeholder: "e.g. AP automation rollout", autocomplete: "off", id: "dealNameInput" }), "name-input"));
+      var grid = el("div", { "class": "edit-facts" });
+      grid.appendChild(field("Amount", inputFor(d, "amount", "number", { min: "0", step: "any", inputmode: "decimal", placeholder: "e.g. 142000" })));
+      grid.appendChild(field("Currency", inputFor(d, "currency", "text", { maxlength: "3", placeholder: "USD", autocomplete: "off" })));
+      grid.appendChild(field("Stage", inputFor(d, "stage", "text", { placeholder: "e.g. Evaluation", autocomplete: "off" })));
+      grid.appendChild(field("Close date", inputFor(d, "closeDate", "date")));
+      grid.appendChild(field("Owner", inputFor(d, "owner", "text", { autocomplete: "off" })));
+      grid.appendChild(field("Product", inputFor(d, "product", "text", { autocomplete: "off" })));
+      left.appendChild(grid);
+      return;
+    }
+    left.appendChild(el("p", { "class": "account", id: "account" }, d.account || ""));
+    left.appendChild(el("h1", { id: "dealName" }, d.name || "Untitled deal"));
+    var facts = el("dl", { "class": "facts", id: "facts" });
+    [["Amount", isNum(d.amount) ? money(d.amount, d.currency) : null],
+     ["Stage", d.stage], ["Close date", isDate(d.closeDate) ? fmtDate(d.closeDate, true) : null],
+     ["Owner", d.owner], ["Product", d.product]].forEach(function (f) {
+      if (!f[1]) return;
+      var w = el("div"); w.appendChild(el("dt", null, f[0])); w.appendChild(el("dd", null, String(f[1]))); facts.appendChild(w);
+    });
+    left.appendChild(facts);
+  }
+  function inputFor(obj, key, type, attrs) {
+    var i = input(type, obj[key], attrs);
+    i.addEventListener("input", function () {
+      var v = i.value;
+      if (key === "currency") v = v.toUpperCase();
+      if (type === "number") { if (v === "" || !isFinite(+v)) delete obj[key]; else obj[key] = +v; }
+      else if (v === "" && key !== "name") delete obj[key];
+      else obj[key] = v;
+      changed();
+    });
+    return i;
+  }
+
+  function scoreFor(method) {
+    var els = METHODS[method].elements, total = 0;
+    els.forEach(function (e) { total += STATUS_SCORE[sig(e.sig).status]; });
+    return Math.round((total / els.length) * 100);
+  }
+  // Forecast rule (references/methodologies.md): Commit needs a high score, a confirmed economic
+  // buyer and a known paper process; Best case needs a score of 55+; anything lower is Pipeline.
+  function forecastFor(score) {
+    var eb = sig("economic_buyer").status, pp = sig("paper_process").status, blockers = [];
+    if (score < 80) blockers.push("score below 80");
+    if (eb !== "confirmed") blockers.push("economic buyer not confirmed");
+    if (pp === "missing") blockers.push("paper process unknown");
+    if (!blockers.length) return { call: "Commit", why: "Qualified across the board, with the economic buyer confirmed and the paper process mapped.", color: COLORS.go };
+    if (score >= 55) return { call: "Best case", why: "Not commit yet: " + blockers.join(", ") + ".", color: COLORS.caution };
+    return { call: "Pipeline", why: "Too many open gaps to call this period: " + blockers.join(", ") + ".", color: COLORS.stop };
+  }
+  function renderHealth() {
+    var method = S.method, score = scoreFor(method), f = forecastFor(score);
+    var circ = 2 * Math.PI * 50, ring = $("dialValue");
+    ring.setAttribute("stroke-dasharray", circ.toFixed(1));
+    ring.setAttribute("stroke-dashoffset", (circ * (1 - score / 100)).toFixed(1));
+    ring.setAttribute("stroke", score >= 80 ? COLORS.go : score >= 55 ? COLORS.caution : COLORS.stop);
+    $("dialText").textContent = score;
+    $("dialTitle").textContent = method + " qualification score: " + score + " out of 100";
+    $("forecastLabel").textContent = "Suggested forecast, " + method;
+    var fc = $("forecast"); fc.textContent = f.call; fc.style.color = f.color;
+    $("forecastWhy").textContent = f.why;
+  }
+
+  function boardElements() {
+    if (S.editing && S.showAll) return SIGNALS.map(function (s) { return { k: s.k, name: s.name, sig: s.sig, ask: s.ask, all: true }; });
+    return METHODS[S.method].elements;
+  }
+  function renderBoard() {
+    var m = METHODS[S.method];
+    $("boardTitle").textContent = S.editing && S.showAll ? "All signals" : S.method;
+    $("boardSub").textContent = S.editing
+      ? "Click a status to switch between confirmed, partly there and missing. Only mark something confirmed when the buyer said or showed it and it's in writing or backed by a second person."
+      : "Green is confirmed by the buyer, amber is partly there, red is missing.";
+    $("methodBlurb").textContent = m.blurb;
+    $("boardTools").hidden = !S.editing;
+    $("showAll").checked = S.showAll;
+    var board = $("board"); board.innerHTML = "";
+    boardElements().forEach(function (e) {
+      var s = sig(e.sig);
+      var li = el("li", { "class": "el", "data-sig": e.sig });
+      var bullet = el("div", { "class": "bullet " + s.status, "aria-hidden": "true" }, e.k);
+      li.appendChild(bullet);
+      var body = el("div");
+      var top = el("div", { "class": "el-top" });
+      top.appendChild(el("span", { "class": "el-name" }, e.name));
+      if (S.editing) {
+        var btn = el("button", { type: "button", "class": "status-btn " + s.status, "data-status": s.status, "aria-label": e.name + " status: " + STATUS_TEXT[s.status] + ". Click to change." }, STATUS_TEXT[s.status]);
+        btn.addEventListener("click", function () {
+          var es = editableSig(e.sig);
+          es.status = STATUSES[(STATUSES.indexOf(es.status) + 1) % 3];
+          btn.className = "status-btn " + es.status; btn.textContent = STATUS_TEXT[es.status];
+          btn.setAttribute("data-status", es.status);
+          btn.setAttribute("aria-label", e.name + " status: " + STATUS_TEXT[es.status] + ". Click to change.");
+          bullet.className = "bullet " + es.status;
+          changed();
+        });
+        top.appendChild(btn);
+        body.appendChild(top);
+        if (e.all) body.appendChild(el("p", { "class": "el-hint" }, e.ask));
+        var ev = textarea(s.evidence, { rows: 2, placeholder: "What did the buyer say or do? Who said it, and when?" });
+        ev.addEventListener("input", function () { editableSig(e.sig).evidence = ev.value; changed(); });
+        body.appendChild(field("Evidence", ev));
+        var nx = textarea(s.next, { rows: 2, placeholder: e.all ? "One concrete action, with an owner and a date" : e.ask });
+        nx.addEventListener("input", function () { var es = editableSig(e.sig); if (nx.value) es.next = nx.value; else delete es.next; changed(); });
+        body.appendChild(field("Next step", nx));
+      } else {
+        top.appendChild(el("span", { "class": "el-status " + s.status }, STATUS_TEXT[s.status]));
+        body.appendChild(top);
+        body.appendChild(el("p", { "class": "el-evidence" }, s.evidence || "No evidence captured yet."));
+        if (s.status !== "confirmed") {
+          var p = el("p", { "class": "el-next" });
+          p.appendChild(el("b", null, "Next: ")); p.appendChild(document.createTextNode(s.next || e.ask));
+          body.appendChild(p);
+        }
+      }
+      li.appendChild(body); board.appendChild(li);
+    });
+    highlightCovers();
+  }
+
+  function renderMoves() {
+    var method = S.method, m = METHODS[method], list = $("moves"); list.innerHTML = "";
+    var gaps = m.elements.map(function (e, i) { return { e: e, s: sig(e.sig), i: i }; })
+      .filter(function (g) { return g.s.status !== "confirmed"; });
+    var seen = {};
+    gaps = gaps.filter(function (g) { if (seen[g.e.sig]) return false; seen[g.e.sig] = true; return true; });
+    gaps.sort(function (a, b) { return (STATUS_SCORE[a.s.status] - STATUS_SCORE[b.s.status]) || (a.i - b.i); });
+    var old = list.parentNode.querySelector(".all-clear"); if (old) old.remove();
+    if (!gaps.length) { list.parentNode.appendChild(el("p", { "class": "all-clear" }, "Every " + method + " element is confirmed. Protect the close date.")); return; }
+    gaps.slice(0, 3).forEach(function (g) {
+      var li = el("li");
+      li.appendChild(el("p", { "class": "move-what" }, g.s.next || g.e.ask));
+      li.appendChild(el("p", { "class": "move-why" }, g.e.name + " is " + STATUS_TEXT[g.s.status].toLowerCase() + "."));
+      list.appendChild(li);
+    });
+  }
+
+  // ---------- Path to close ----------
+  function renderRoute() {
+    var root = $("routeSvg");
+    Array.prototype.slice.call(root.childNodes).forEach(function (n) { if (n.id !== "routeDesc") root.removeChild(n); });
+    var plan = (Array.isArray(S.data.plan) ? S.data.plan : []).filter(function (p) { return isObj(p) && isDate(p.date); })
+      .slice().sort(function (a, b) { return parseDate(a.date) - parseDate(b.date); });
+    var ce = isObj(S.data.criticalEvent) && isDate(S.data.criticalEvent.date) ? S.data.criticalEvent : null;
+    if (!plan.length && !ce) {
+      root.appendChild(svg("text", { x: 40, y: 125, fill: "#3C4C61", "font-size": 16 }, S.editing ? "Add plan steps below to draw the path to close." : "Add plan steps to draw the path to close."));
+      return;
+    }
+    var W = 1120, Y = 172, L = 70, R = W - (ce ? 150 : 70);
+    var t0 = parseDate(plan.length ? plan[0].date : ce.date).getTime();
+    var tEnd = parseDate(ce ? ce.date : plan[plan.length - 1].date).getTime();
+    var span = Math.max(tEnd - t0, 86400000);
+    var xEnd = ce ? W - 70 : R;
+    function x(dateStr) { return L + (parseDate(dateStr).getTime() - t0) / span * (xEnd - L); }
+
+    root.appendChild(svg("line", { x1: L, y1: Y, x2: xEnd, y2: Y, stroke: COLORS.rule, "stroke-width": 12, "stroke-linecap": "round" }));
+    var asOf = today();
+    var xToday = asOf ? Math.min(Math.max(x(asOf), L), xEnd) : L;
+    var len = Math.max(xToday - L, 0.1);
+    var trav = svg("line", { x1: L, y1: Y, x2: xToday, y2: Y, stroke: COLORS.route, "stroke-width": 12, "stroke-linecap": "round" });
+    if (firstRouteDraw) { trav.setAttribute("class", "traveled"); trav.style.setProperty("--len", len.toFixed(1)); firstRouteDraw = false; }
+    root.appendChild(trav);
+
+    // Keep station labels apart: try above and below the line, then a second row further out.
+    var slots = [{ side: "up", tier: 0, last: -1e9 }, { side: "down", tier: 0, last: -1e9 }, { side: "up", tier: 1, last: -1e9 }, { side: "down", tier: 1, last: -1e9 }];
+    plan.forEach(function (p, i) {
+      var cx = x(p.date), status = oneOf(p.status, PLAN_STATUSES) ? p.status : "planned";
+      var lines = wrapWords(nonEmpty(p.step) ? p.step : "Untitled step", 18);
+      var half = Math.max.apply(null, lines.map(function (l) { return l.length; }).concat([12])) * 4.3 + 10;
+      var order = i % 2 === 0 ? [0, 1, 2, 3] : [1, 0, 3, 2];
+      var slot = null;
+      order.forEach(function (k) { if (!slot && cx - half >= slots[k].last) slot = slots[k]; });
+      if (!slot) slot = order.map(function (k) { return slots[k]; }).sort(function (a, b) { return a.last - b.last; })[0];
+      slot.last = cx + half;
+      var up = slot.side === "up", reach = 30 + slot.tier * 58;
+      var stroke = status === "at_risk" ? COLORS.stop : status === "planned" ? COLORS.muted : COLORS.route;
+      var fill = status === "done" ? COLORS.route : COLORS.white;
+      var g = svg("g");
+      g.appendChild(svg("title", null, (p.step || "Untitled step") + ", " + fmtDate(p.date, true) + (p.owner ? ", owner " + p.owner : "") + " (" + status.replace("_", " ") + ")"));
+      g.appendChild(svg("line", { x1: cx, y1: up ? Y - 14 : Y + 14, x2: cx, y2: up ? Y - reach : Y + reach, stroke: COLORS.rule, "stroke-width": 2 }));
+      g.appendChild(svg("circle", { cx: cx, cy: Y, r: status === "next" ? 13 : 11, fill: fill, stroke: stroke, "stroke-width": status === "at_risk" ? 6 : 5 }));
+      var dateY = up ? Y - reach - 10 - lines.length * 17 : Y + reach + 16;
+      g.appendChild(svg("text", { x: cx, y: dateY, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: status === "at_risk" ? COLORS.stop : COLORS.muted },
+        fmtDate(p.date) + (status === "at_risk" ? ", at risk" : status === "next" ? ", next" : "")));
+      lines.forEach(function (ln, j) {
+        g.appendChild(svg("text", { x: cx, y: dateY + 18 + j * 17, "text-anchor": "middle", "font-size": 15, "font-weight": status === "done" ? 600 : 800, fill: COLORS.ink }, ln));
+      });
+      root.appendChild(g);
+    });
+
+    if (asOf) {
+      var tg = svg("g");
+      tg.appendChild(svg("line", { x1: xToday, y1: 22, x2: xToday, y2: Y - 16, stroke: COLORS.ink, "stroke-width": 2, "stroke-dasharray": "3 4" }));
+      var nearEnd = xToday > W - 160;
+      tg.appendChild(svg("text", { x: nearEnd ? xToday - 6 : xToday + 6, y: 16, "text-anchor": nearEnd ? "end" : "start", "font-size": 13, "font-weight": 900, fill: COLORS.ink }, "Today, " + fmtDate(asOf)));
+      root.insertBefore(tg, root.querySelector("line").nextSibling);
+    }
+
+    if (ce) {
+      var cx = x(ce.date), g2 = svg("g"), label = nonEmpty(ce.label) ? ce.label : "Critical event";
+      g2.appendChild(svg("title", null, "Critical event: " + label + ", " + fmtDate(ce.date, true)));
+      g2.appendChild(svg("circle", { cx: cx, cy: Y, r: 22, fill: COLORS.white, stroke: COLORS.ink, "stroke-width": 6 }));
+      g2.appendChild(svg("circle", { cx: cx, cy: Y, r: 9, fill: COLORS.stop }));
+      g2.appendChild(svg("text", { x: cx, y: Y + 50, "text-anchor": "end", "font-size": 13, "font-weight": 700, fill: COLORS.stop }, "Critical event, " + fmtDate(ce.date, true)));
+      wrapWords(label, 20).forEach(function (ln, j) { g2.appendChild(svg("text", { x: cx, y: Y + 68 + j * 17, "text-anchor": "end", "font-size": 15, "font-weight": 800, fill: COLORS.ink }, ln)); });
+      root.appendChild(g2);
+    }
+  }
+
+  // ---------- Buying committee ----------
+  function coversOf(p) { return Array.isArray(p.covers) && p.covers.length ? p.covers : (ROLE_COVERS[p.role] || []); }
+  function clampNum(v, lo, hi, dflt) { v = isNum(v) ? v : dflt; return Math.min(Math.max(v, lo), hi); }
+  function renderOrbit() {
+    var root = $("orbit"); root.innerHTML = "";
+    var W = 560, H = 470, CX = 280, CY = 225, list = people();
+    root.appendChild(svg("circle", { cx: CX, cy: CY, r: 117, fill: "none", stroke: COLORS.rule, "stroke-width": 1.5, "stroke-dasharray": "3 6" }));
+    root.appendChild(svg("circle", { cx: CX, cy: CY, r: 183, fill: "none", stroke: COLORS.rule, "stroke-width": 1.5, "stroke-dasharray": "3 6" }));
+    if (!list.length) { root.appendChild(svg("text", { x: CX, y: CY, "text-anchor": "middle", "font-size": 15, fill: COLORS.muted }, "Add stakeholders to map the committee.")); return; }
+    var sorted = list.slice().sort(function (a, b) { return clampNum(b.influence, 1, 5, 1) - clampNum(a.influence, 1, 5, 1); });
+    var pos = {};
+    sorted.forEach(function (p, i) {
+      var inf = clampNum(p.influence, 1, 5, 1);
+      var r = 205 - (inf - 1) * 22;
+      var a = -Math.PI / 2 + i * (2 * Math.PI / sorted.length);
+      var px = CX + r * Math.cos(a), py = CY + r * Math.sin(a) * 0.86;
+      pos[p.id] = { x: Math.min(Math.max(px, 70), W - 70), y: Math.min(Math.max(py, 62), H - 62), size: 15 + inf * 3, above: py < CY - 10 };
+    });
+    list.forEach(function (p) {
+      if (!p.reportsTo || !pos[p.reportsTo] || !pos[p.id] || p.reportsTo === p.id) return;
+      var a = pos[p.id], b = pos[p.reportsTo];
+      var mx = (a.x + b.x) / 2 + (CY - (a.y + b.y) / 2) * 0.25, my = (a.y + b.y) / 2 + ((a.x + b.x) / 2 - CX) * 0.25;
+      root.appendChild(svg("path", { d: "M" + a.x + " " + a.y + " Q" + mx + " " + my + " " + b.x + " " + b.y, fill: "none", stroke: COLORS.muted, "stroke-width": 1.5, "stroke-dasharray": "2 5", opacity: 0.8 }));
+    });
+    sorted.forEach(function (p) {
+      var q = pos[p.id], eng = clampNum(p.engagement, 0, 3, 0);
+      root.appendChild(svg("line", { x1: CX, y1: CY, x2: q.x, y2: q.y, stroke: eng === 0 ? COLORS.unknown : COLORS.route, "stroke-width": eng === 0 ? 1.5 : 1.5 + eng * 2, "stroke-dasharray": eng === 0 ? "4 6" : "none", opacity: eng === 0 ? 1 : 0.55 }));
+    });
+    var d = deal();
+    root.appendChild(svg("circle", { cx: CX, cy: CY, r: 30, fill: COLORS.ink }));
+    var accWords = String(d.account || "Deal").replace(/[.,]/g, "").split(/\s+/).filter(function (w) { return w && !/^(co|inc|llc|ltd|corp|the|group)$/i.test(w); });
+    root.appendChild(svg("title", null, d.account || "Deal"));
+    root.appendChild(svg("text", { x: CX, y: CY + 7, "text-anchor": "middle", "font-size": 19, "font-weight": 900, fill: COLORS.white }, accWords.map(function (w) { return w.charAt(0); }).join("").slice(0, 3).toUpperCase()));
+    sorted.forEach(function (p) {
+      var q = pos[p.id], col = SENTIMENT[p.sentiment] || COLORS.unknown;
+      var g = svg("g", { "class": "node" + (p.id === S.person ? " selected" : ""), tabindex: 0, role: "button", "data-id": p.id, "aria-label": (p.name || "Unnamed") + ", " + (p.title || "") + ", " + (p.role || "") + ", " + (SENTIMENT_TEXT[p.sentiment] || "Unknown") });
+      g.appendChild(svg("circle", { "class": "halo", cx: q.x, cy: q.y, r: q.size + 10, fill: "rgba(36,83,212,0.16)" }));
+      g.appendChild(svg("circle", { "class": "node-ring", cx: q.x, cy: q.y, r: q.size, fill: COLORS.white, stroke: col, "stroke-width": 5 }));
+      g.appendChild(svg("text", { x: q.x, y: q.y + 6, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: COLORS.ink }, initials(p.name)));
+      if (ROLE_SHORT[p.role]) {
+        var bx = q.x + q.size * 0.72, by = q.y - q.size * 0.78;
+        g.appendChild(svg("rect", { x: bx - 13, y: by - 10, width: 26, height: 19, rx: 9.5, fill: COLORS.ink }));
+        g.appendChild(svg("text", { x: bx, y: by + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: COLORS.white }, ROLE_SHORT[p.role]));
+      }
+      var nameY = q.above ? q.y - q.size - 24 : q.y + q.size + 18;
+      g.appendChild(svg("text", { x: q.x, y: nameY, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: COLORS.ink }, p.name || "Unnamed"));
+      g.appendChild(svg("text", { x: q.x, y: nameY + 16, "text-anchor": "middle", "font-size": 12, fill: "#3C4C61" }, p.title || ""));
+      g.addEventListener("click", function () { selectPerson(p.id); });
+      g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selectPerson(p.id); } });
+      root.appendChild(g);
+    });
+  }
+  function highlightCovers() {
+    var p = people().filter(function (x) { return x.id === S.person; })[0];
+    var cov = p ? coversOf(p) : [];
+    Array.prototype.forEach.call(document.querySelectorAll(".el"), function (li) {
+      li.classList.toggle("linked", cov.indexOf(li.getAttribute("data-sig")) !== -1);
+    });
+  }
+  function selectPerson(id) {
+    S.person = id;
+    Array.prototype.forEach.call(document.querySelectorAll(".node"), function (n) { n.classList.toggle("selected", n.getAttribute("data-id") === id); });
+    renderPeopleList();
+    renderPerson();
+    highlightCovers();
+  }
+  function renderPerson() {
+    var p = people().filter(function (x) { return x.id === S.person; })[0], card = $("person");
+    card.innerHTML = "";
+    if (S.editing) { renderPersonForm(card, p); return; }
+    card.hidden = !p;
+    if (!p) return;
+    card.appendChild(el("h3", null, p.name || "Unnamed"));
+    card.appendChild(el("p", { "class": "person-meta" }, [p.title, p.role, SENTIMENT_TEXT[p.sentiment] || "Unknown", ENGAGEMENT_TEXT[clampNum(p.engagement, 0, 3, 0)]].filter(Boolean).join(", ")));
+    card.appendChild(el("p", null, p.notes || "No notes yet."));
+    var names = [];
+    METHODS[S.method].elements.forEach(function (e) { if (coversOf(p).indexOf(e.sig) !== -1 && names.indexOf(e.name) === -1) names.push(e.name); });
+    if (names.length) card.appendChild(el("p", { "class": "person-covers" }, "Highlighted on the board: " + names.join(", ")));
+  }
+
+  // ===================================================================
+  // Rendering: edit controls
+  // ===================================================================
+  function renderPeopleList() {
+    var box = $("people"); box.innerHTML = ""; box.hidden = !S.editing;
+    if (!S.editing) return;
+    people().forEach(function (p) {
+      var b = el("button", { type: "button", "class": "btn btn-small", "aria-pressed": String(p.id === S.person) }, p.name || "Unnamed");
+      b.addEventListener("click", function () { selectPerson(p.id); });
+      box.appendChild(b);
+    });
+    var add = el("button", { type: "button", "class": "btn btn-small btn-go", id: "addPerson" }, "+ Add stakeholder");
+    add.addEventListener("click", addPerson);
+    box.appendChild(add);
+  }
+  function addPerson() {
+    if (!Array.isArray(S.data.stakeholders)) S.data.stakeholders = [];
+    var ids = people().map(function (p) { return p.id; }), n = ids.length + 1;
+    while (ids.indexOf("person-" + n) !== -1) n++;
+    var p = { id: "person-" + n, name: "New stakeholder", title: "", sentiment: "unknown", influence: 3, engagement: 0, notes: "" };
+    S.data.stakeholders.push(p);
+    S.person = p.id;
+    changed();
+    renderPeopleList(); renderPerson();
+    var nameInput = $("personName"); if (nameInput) { nameInput.focus(); nameInput.select(); }
+  }
+  function renderPersonForm(card, p) {
+    card.hidden = false;
+    if (!p) {
+      card.appendChild(el("p", { "class": "person-empty" }, people().length ? "Select a person on the map or in the list above to edit them." : "No stakeholders yet. Add the people involved in the decision, using only names from your notes."));
+      return;
+    }
+    card.appendChild(el("h3", null, "Edit stakeholder"));
+    var form = el("div", { "class": "person-form" });
+    function txt(label, key, attrs, cls) {
+      var i = input("text", p[key], Object.assign({ "data-key": key }, attrs));
+      i.addEventListener("input", function () { p[key] = i.value; changed(); if (key === "name") renderPeopleNames(); });
+      form.appendChild(field(label, i, cls));
+      return i;
+    }
+    txt("Name", "name", { id: "personName", autocomplete: "off" });
+    txt("Title", "title", { autocomplete: "off", placeholder: "e.g. Controller" });
+    function sel(label, key, options, toValue) {
+      var s = select(options, p[key] == null ? "" : p[key]);
+      s.setAttribute("data-key", key);
+      s.addEventListener("change", function () { var v = toValue ? toValue(s.value) : s.value; if (v === "" || v == null) delete p[key]; else p[key] = v; changed(); renderPerson(); });
+      form.appendChild(field(label, s));
+    }
+    sel("Role", "role", [["", "No role"]].concat(ROLES.map(function (r) { return [r, r]; })));
+    sel("Sentiment", "sentiment", SENTIMENTS.map(function (s) { return [s, SENTIMENT_TEXT[s]]; }));
+    sel("Influence", "influence", [1, 2, 3, 4, 5].map(function (n) { return [n, n + ": " + INFLUENCE_TEXT[n]]; }), Number);
+    sel("Engagement", "engagement", [0, 1, 2, 3].map(function (n) { return [n, n + ": " + ENGAGEMENT_TEXT[n]]; }), Number);
+    sel("Reports to", "reportsTo", [["", "Nobody on this map"]].concat(people().filter(function (o) { return o.id !== p.id; }).map(function (o) { return [o.id, o.name || "Unnamed"]; })));
+    var notes = textarea(p.notes, { "data-key": "notes", rows: 3, placeholder: "What you know about them, from your notes" });
+    notes.addEventListener("input", function () { p.notes = notes.value; changed(); });
+    form.appendChild(field("Notes", notes, "field-wide"));
+    card.appendChild(form);
+    var actions = el("div", { "class": "editor-actions" });
+    var rm = el("button", { type: "button", "class": "btn btn-small" }, "Remove from committee");
+    rm.addEventListener("click", function () {
+      confirmDialog("Remove " + (p.name || "this person") + "?", "They'll be taken off the buying committee for this deal.", "Remove", function () {
+        S.data.stakeholders = S.data.stakeholders.filter(function (o) { return o !== p; });
+        S.data.stakeholders.forEach(function (o) { if (isObj(o) && o.reportsTo === p.id) delete o.reportsTo; });
+        S.person = null;
+        changed(); renderPeopleList(); renderPerson();
+        $("addPerson").focus();
+      });
+    });
+    actions.appendChild(rm);
+    card.appendChild(actions);
+  }
+  function renderPeopleNames() {
+    // Keep the chip labels in step with a name being typed, without rebuilding the form.
+    var chips = $("people").querySelectorAll("button[aria-pressed]");
+    people().forEach(function (p, i) { if (chips[i]) chips[i].textContent = p.name || "Unnamed"; });
+  }
+
+  function renderPlanEditor() {
+    var box = $("planEditor"); box.innerHTML = ""; box.hidden = !S.editing;
+    if (!S.editing) return;
+    box.appendChild(el("h3", null, "Plan steps"));
+    box.appendChild(el("p", { "class": "editor-sub" }, "The mutual action plan, in the customer's words where you can. Keep each step under about 36 characters. Mark a step at risk when it isn't booked."));
+    if (!Array.isArray(S.data.plan)) S.data.plan = [];
+    S.data.plan.forEach(function (p, i) {
+      if (!isObj(p)) return;
+      var row = el("div", { "class": "plan-row", "data-row": i });
+      var date = input("date", p.date);
+      date.addEventListener("input", function () { p.date = date.value; changed(); });
+      row.appendChild(field("Date", date));
+      var step = input("text", p.step, { placeholder: "e.g. Business case review with CFO", autocomplete: "off" });
+      step.addEventListener("input", function () { p.step = step.value; changed(); });
+      row.appendChild(field("Step", step, "f-step"));
+      var owner = input("text", p.owner, { autocomplete: "off" });
+      owner.addEventListener("input", function () { if (owner.value) p.owner = owner.value; else delete p.owner; changed(); });
+      row.appendChild(field("Owner", owner));
+      var st = select(PLAN_STATUSES.map(function (s) { return [s, PLAN_TEXT[s]]; }), oneOf(p.status, PLAN_STATUSES) ? p.status : "planned");
+      st.addEventListener("change", function () { p.status = st.value; changed(); });
+      row.appendChild(field("Status", st));
+      var rm = el("button", { type: "button", "class": "btn btn-small", "aria-label": "Remove step " + (i + 1) + (p.step ? ": " + p.step : "") }, "Remove");
+      rm.addEventListener("click", function () { S.data.plan.splice(i, 1); changed(); renderPlanEditor(); $("addStep").focus(); });
+      row.appendChild(rm);
+      box.appendChild(row);
+    });
+    var actions = el("div", { "class": "editor-actions" });
+    var add = el("button", { type: "button", "class": "btn btn-small btn-go", id: "addStep" }, "+ Add step");
+    add.addEventListener("click", function () {
+      S.data.plan.push({ date: todayISO(), step: "", owner: "", status: "planned" });
+      changed(); renderPlanEditor();
+      var rows = $("planEditor").querySelectorAll(".plan-row .f-step input"); if (rows.length) rows[rows.length - 1].focus();
+    });
+    actions.appendChild(add);
+    box.appendChild(actions);
+
+    box.appendChild(el("h3", { style: "margin-top:16px" }, "Critical event"));
+    box.appendChild(el("p", { "class": "editor-sub" }, "The date the customer is working back from. It's drawn as the end of the route."));
+    var ce = isObj(S.data.criticalEvent) ? S.data.criticalEvent : {};
+    var row = el("div", { "class": "ce-row" });
+    var cd = input("date", ce.date), cl = input("text", ce.label, { placeholder: "e.g. Q2 audit fieldwork starts", autocomplete: "off" });
+    function upd() {
+      if (!cd.value && !cl.value) delete S.data.criticalEvent;
+      else S.data.criticalEvent = Object.assign(isObj(S.data.criticalEvent) ? S.data.criticalEvent : {}, { date: cd.value, label: cl.value });
+      changed();
+    }
+    cd.addEventListener("input", upd); cl.addEventListener("input", upd);
+    row.appendChild(field("Date", cd)); row.appendChild(field("What happens", cl, "f-label"));
+    var clr = el("button", { type: "button", "class": "btn btn-small" }, "Clear");
+    clr.addEventListener("click", function () { cd.value = ""; cl.value = ""; upd(); });
+    row.appendChild(clr);
+    box.appendChild(row);
+  }
+
+  // ===================================================================
+  // App chrome: picker, buttons, menu, banners
+  // ===================================================================
+  function renderPicker() {
+    if (MODE !== "app") return;
+    var pk = $("picker"), recs = store.list(); pk.innerHTML = "";
+    if (recs.length) {
+      var g = el("optgroup", { label: "Your deals" });
+      recs.forEach(function (r) { var o = el("option", { value: r.id }, dealLabel(r.id === (S.rec && S.rec.id) ? S.data : r.data)); g.appendChild(o); });
+      pk.appendChild(g);
+    }
+    var g2 = el("optgroup", { label: "Sample" });
+    g2.appendChild(el("option", { value: SAMPLE_ID }, "Sample: " + ((EMBEDDED.deal && EMBEDDED.deal.account) || dealLabel(EMBEDDED)) + " (fictional)"));
+    pk.appendChild(g2);
+    pk.value = S.rec ? S.rec.id : SAMPLE_ID;
+  }
+  function renderChrome() {
+    if (MODE === "app") {
+      $("appbar").hidden = false;
+      $("sampleBanner").hidden = !isSample();
+      var eb = $("editBtn");
+      eb.textContent = isSample() ? "Edit a copy" : S.editing ? "Done" : "Edit";
+      eb.setAttribute("aria-pressed", String(S.editing));
+      Array.prototype.forEach.call($("menuList").querySelectorAll("[data-act=rename], [data-act=delete]"), function (b) { b.disabled = isSample(); });
+      if (isSample()) $("saveStatus").textContent = "";
+      else if (!$("saveStatus").textContent) $("saveStatus").textContent = store.ok ? "Saved on this device" : "";
+      if (!store.ok) showNotice("This browser is blocking storage for this page, so deals can't be saved here. You can still work on a deal, but export it to a file before you close the tab.");
+    } else {
+      $("mapBanner").hidden = !EMBEDDED;
+      if (EMBEDDED) $("editCopyLink").href = APP_URL + "#import=" + b64urlEncode(JSON.stringify(S.data));
+    }
+    document.body.classList.toggle("editing", S.editing);
+  }
+  function renderFooter() {
+    var text = "Deal map built with Deal Flow.";
+    if (canEdit()) text += " Saved only in this browser on this device.";
+    else if (isDate(S.data.asOf)) text += " Data as of " + fmtDate(S.data.asOf, true) + ".";
+    $("footer").textContent = text;
+  }
+  function renderMethods() {
+    var wrap = $("methodButtons"); wrap.innerHTML = "";
+    ORDER.forEach(function (m) {
+      var b = el("button", { type: "button", "data-method": m, "aria-pressed": String(m === S.method) }, m);
+      b.addEventListener("click", function () { setMethod(m); });
+      wrap.appendChild(b);
+    });
+  }
+  function setMethod(m) {
+    S.method = m;
+    Array.prototype.forEach.call($("methodButtons").children, function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-method") === m)); });
+    try { history.replaceState(null, "", "#method=" + m); } catch (e) { /* file:// can refuse */ }
+    if (canEdit() && S.data.methodology !== m) { S.data.methodology = m; changed(); }
+    renderHealth(); renderBoard(); renderMoves(); renderPerson();
+  }
+
+  // Everything derived from the data, redrawn after each change without touching the edit fields.
+  function refresh() {
+    renderHealth(); renderRoute(); renderOrbit(); renderMoves(); highlightCovers(); renderFooter();
+    var d = deal();
+    document.title = (d.account ? d.account + ": " : "") + (d.name || "Deal map");
+    if (!S.editing) renderPerson();
+    var opt = $("picker").querySelector('option[value="' + (S.rec ? S.rec.id : SAMPLE_ID) + '"]');
+    if (opt && S.rec) opt.textContent = dealLabel(S.data);
+  }
+  function renderAll() {
+    renderChrome(); renderPicker(); renderMasthead(); renderMethods(); setMethodSilently();
+    renderBoard(); renderPlanEditor(); renderPeopleList(); renderPerson(); refresh();
+  }
+  function setMethodSilently() {
+    Array.prototype.forEach.call($("methodButtons").children, function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-method") === S.method)); });
+  }
+
+  // ===================================================================
+  // Opening, creating, editing deals
+  // ===================================================================
+  function openDeal(id) {
+    if (saveTimer) flushSave();
+    var rec = id && id !== SAMPLE_ID ? store.load(id) : null;
+    S.rec = rec;
+    S.data = rec ? rec.data : clone(EMBEDDED);
+    if (!rec) S.editing = false;
+    S.method = oneOf(S.data.methodology, ORDER) ? S.data.methodology : "MEDDPICC";
+    var firstPick = people().filter(function (p) { return p.role === "Champion"; })[0] || people()[0];
+    S.person = firstPick ? firstPick.id : null;
+    store.setCurrent(rec ? rec.id : SAMPLE_ID);
+    $("saveStatus").textContent = "";
+    firstRouteDraw = true;
+    renderAll();
+    try { history.replaceState(null, "", "#method=" + S.method); } catch (e) { /* ignore */ }
+  }
+  function addDeal(data, edit) {
+    var rec = { id: newId(), created: new Date().toISOString(), data: data };
+    if (!store.save(rec)) showNotice("This browser refused to save the deal; it may be out of storage space. Export your deals to files to free up room.");
+    S.editing = !!edit;
+    openDeal(rec.id);
+    return rec;
+  }
+  function newDeal() {
+    addDeal(blankDeal(), true);
+    var n = $("dealNameInput"); if (n) { n.focus(); n.select(); }
+    window.scrollTo(0, 0);
+  }
+  function copySample() {
+    var d = clone(EMBEDDED);
+    d.deal = d.deal || {}; d.deal.name = (d.deal.name || "Deal") + " (copy)";
+    d.asOf = todayISO();
+    addDeal(d, true);
+    flash("Saved a copy of the sample. It's yours to edit.");
+  }
+  function setEditing(on) {
+    if (isSample()) { copySample(); return; }
+    if (!canEdit()) return;
+    S.editing = on;
+    if (!on && saveTimer) flushSave();
+    renderAll();
+  }
+  function flash(text) { $("saveStatus").textContent = text; }
+
+  // ===================================================================
+  // Dialogs
+  // ===================================================================
+  var dlg = $("dlg");
+  function openDialog(title, body, actions) {
+    $("dlgTitle").textContent = title;
+    var b = $("dlgBody"); b.innerHTML = "";
+    (Array.isArray(body) ? body : [body]).forEach(function (n) { if (n) b.appendChild(typeof n === "string" ? el("p", null, n) : n); });
+    var a = $("dlgActions"); a.innerHTML = "";
+    (actions || [{ label: "Close" }]).forEach(function (act) {
+      if (act.node) { a.appendChild(act.node); return; }
+      var btn = el("button", { type: "button", "class": "btn " + (act.cls || ""), id: act.id || null }, act.label);
+      btn.addEventListener("click", function () { if (act.run && act.run() === false) return; closeDialog(); });
+      a.appendChild(btn);
+    });
+    if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
+    var first = b.querySelector("input, textarea") || a.querySelector(".btn-solid, .btn-go, .btn-danger") || a.querySelector("button");
+    if (first) first.focus();
+  }
+  function closeDialog() { if (typeof dlg.close === "function") { if (dlg.open) dlg.close(); } else dlg.removeAttribute("open"); }
+  function confirmDialog(title, text, label, run) {
+    openDialog(title, text, [{ label: "Cancel" }, { label: label, cls: "btn-danger", run: run }]);
+  }
+  function resultBox(kind, title, items) {
+    var box = el("div", { "class": "result " + (kind === "bad" ? "result-bad" : "result-good"), role: kind === "bad" ? "alert" : "status" });
+    box.appendChild(el("strong", null, title));
+    if (items && items.length) { var ul = el("ul"); items.forEach(function (t) { ul.appendChild(el("li", null, t)); }); box.appendChild(ul); }
+    return box;
+  }
+  function warningNote(warnings) {
+    var useful = warnings.filter(function (w) { return w.indexOf("No entry for") !== 0; });
+    if (!useful.length) return null;
+    var d = el("details", { "class": "result-note" });
+    d.appendChild(el("summary", null, useful.length + (useful.length === 1 ? " note" : " notes") + " (the deal still works)"));
+    var ul = el("ul"); useful.forEach(function (w) { ul.appendChild(el("li", null, w)); }); d.appendChild(ul);
+    return d;
+  }
+  function summary(data) {
+    var n = function (a) { return Array.isArray(a) ? a.length : 0; };
+    var filled = isObj(data.signals) ? Object.keys(data.signals).filter(function (k) { return SIGNAL_KEYS.indexOf(k) !== -1 && isObj(data.signals[k]) && data.signals[k].status !== "missing"; }).length : 0;
+    return dealLabel(data) + ": " + filled + " of 16 signals with evidence, " + n(data.stakeholders) + " stakeholders, " + n(data.plan) + " plan steps.";
+  }
+
+  function renameDialog() {
+    if (!canEdit()) return;
+    var i = input("text", deal().name, { autocomplete: "off" });
+    function go() { var v = i.value.trim(); if (!v) { i.focus(); return false; } deal().name = v; changed(); renderMasthead(); renderPicker(); flash("Renamed."); }
+    i.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (go() !== false) closeDialog(); } });
+    openDialog("Rename deal", [field("Deal name", i)], [{ label: "Cancel" }, { label: "Rename", cls: "btn-solid", run: go }]);
+    i.select();
+  }
+  function deleteDialog() {
+    if (!canEdit()) return;
+    var label = dealLabel(S.data);
+    confirmDialog("Delete this deal?", "“" + label + "” will be deleted from this browser. This can't be undone. Export it first if you might need it again.", "Delete deal", function () {
+      var id = S.rec.id; clearTimeout(saveTimer); saveTimer = null;
+      store.remove(id);
+      var next = store.list()[0];
+      S.editing = false;
+      openDeal(next ? next.id : SAMPLE_ID);
+      flash("Deleted.");
+      $("picker").focus();
+    });
+  }
+  function exportDeal() {
+    var data = clone(S.data);
+    if (canEdit()) data.asOf = todayISO();
+    var v = validate(data);
+    var name = slug((deal().account ? deal().account + "-" : "") + (deal().name || "deal")) + "-deal.json";
+    function go() { downloadFile(name, JSON.stringify(data, null, 2) + "\n", "application/json"); flash("Exported " + name + "."); }
+    if (!v.problems.length) { go(); return; }
+    openDialog("Fix these before exporting?", [
+      el("p", null, "The deal file would load in this app, but the Claude skill's render.py will refuse it until these are fixed:"),
+      resultBox("bad", v.problems.length + (v.problems.length === 1 ? " problem" : " problems"), v.problems)
+    ], [{ label: "Go back and fix" }, { label: "Export anyway", cls: "btn-solid", run: go }]);
+  }
+  function importDialog(data, sourceNote, parseNote) {
+    var v = validate(data);
+    if (v.problems.length) {
+      openDialog("This deal file can't be imported yet", [
+        sourceNote ? el("p", null, sourceNote) : null,
+        resultBox("bad", v.problems.length + (v.problems.length === 1 ? " problem to fix" : " problems to fix"), v.problems)
+      ], [{ label: "Close" }]);
+      return;
+    }
+    openDialog("Import this deal?", [
+      sourceNote ? el("p", null, sourceNote) : null,
+      resultBox("good", summary(data)),
+      parseNote ? el("p", { "class": "result-note" }, parseNote) : null,
+      warningNote(v.warnings),
+      el("p", { "class": "result-note", style: "margin-top:10px" }, "It will be saved as a new deal in this browser. Nothing you already have is changed.")
+    ], [{ label: "Cancel" }, { label: "Import as new deal", cls: "btn-go", id: "confirmImport", run: function () { addDeal(clone(data), false); flash("Imported."); } }]);
+  }
+  function importFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var r = parseDealText(reader.result);
+      if (r.error) { openDialog("This file can't be read", [resultBox("bad", "“" + file.name + "” isn't a readable deal file.", [r.error])]); return; }
+      importDialog(r.data, "From “" + file.name + "”.", r.note);
+    };
+    reader.onerror = function () { openDialog("This file can't be read", "The browser couldn't open the file. Try again, or pick a different file."); };
+    reader.readAsText(file);
+  }
+  function copyText(text, ta) {
+    function fallback() { ta.focus(); ta.select(); try { return document.execCommand("copy"); } catch (e) { return false; } }
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallback(); });
+    return Promise.resolve(fallback());
+  }
+  function promptDialog() {
+    var include = el("input", { type: "checkbox", id: "includeDeal" });
+    var hasContent = canEdit() && (people().length || (S.data.plan || []).length || SIGNAL_KEYS.some(function (k) { return sig(k).status !== "missing" || sig(k).evidence; }));
+    include.checked = !!hasContent;
+    var ta = el("textarea", { rows: 12, readonly: "", "aria-label": "AI prompt", id: "promptText" });
+    function update() { ta.value = buildPrompt(include.checked ? S.data : null); }
+    include.addEventListener("change", update); update();
+    var status = el("span", { "class": "copied", role: "status" });
+    var copyBtn = el("button", { type: "button", "class": "btn btn-go", id: "copyPrompt" }, "Copy prompt");
+    copyBtn.addEventListener("click", function () {
+      copyText(ta.value, ta).then(function (ok) { status.textContent = ok ? "Copied. Now paste it into your AI tool." : "Couldn't copy automatically. The prompt is selected: press Ctrl+C or ⌘C."; if (!ok) { ta.focus(); ta.select(); } });
+    });
+    var pasteBtn = el("button", { type: "button", "class": "btn btn-solid" }, "Paste AI result…");
+    pasteBtn.addEventListener("click", function () { pasteDialog(); });
+    var check = el("label", { "class": "dlg-check" }); check.appendChild(include);
+    check.appendChild(el("span", null, "Include this deal, so the AI updates it instead of starting from scratch"));
+    var steps = el("ol", { "class": "steps" });
+    ["Copy this prompt.", "Paste it into the AI tool your company approves, then add your call notes, emails or CRM fields at the end.", "Copy the AI's whole answer and choose Paste AI result."].forEach(function (s) { steps.appendChild(el("li", null, s)); });
+    openDialog("Fill in a deal with AI", [
+      el("p", null, "Deal Flow never sends anything anywhere. You choose which AI tool sees your notes."),
+      steps, canEdit() ? check : null, ta
+    ], [{ node: status }, { label: "Close" }, { node: pasteBtn }, { node: copyBtn }]);
+    copyBtn.focus();
+  }
+  function pasteDialog() {
+    var ta = el("textarea", { rows: 10, id: "pasteText", "aria-label": "AI answer", placeholder: "Paste the AI's whole answer here. Code fences (```json) are fine." });
+    var out = el("div", { id: "pasteResult", "aria-live": "polite" });
+    var parsed = null;
+    var asNew = el("button", { type: "button", "class": "btn btn-go", id: "pasteNew", hidden: "" }, "Save as new deal");
+    var replace = el("button", { type: "button", "class": "btn btn-solid", id: "pasteReplace", hidden: "" }, "Replace this deal");
+    var checkBtn = el("button", { type: "button", "class": "btn btn-solid", id: "pasteCheck" }, "Check answer");
+    function check() {
+      out.innerHTML = ""; parsed = null; asNew.hidden = true; replace.hidden = true; checkBtn.hidden = false;
+      var r = parseDealText(ta.value);
+      if (r.error) { out.appendChild(resultBox("bad", "This answer can't be used yet.", [r.error])); return; }
+      var v = validate(r.data);
+      if (v.problems.length) {
+        out.appendChild(resultBox("bad", "The answer has " + v.problems.length + (v.problems.length === 1 ? " problem" : " problems") + " to fix. Ask the AI to correct " + (v.problems.length === 1 ? "it" : "them") + ", or fix the text here:", v.problems));
+        return;
+      }
+      parsed = r.data;
+      out.appendChild(resultBox("good", "Looks good. " + summary(parsed)));
+      if (r.note) out.appendChild(el("p", { "class": "result-note" }, r.note));
+      var w = warningNote(v.warnings); if (w) out.appendChild(w);
+      asNew.hidden = false; replace.hidden = !canEdit(); checkBtn.hidden = true;
+      asNew.focus();
+    }
+    checkBtn.addEventListener("click", check);
+    ta.addEventListener("input", function () { if (parsed || out.firstChild) { parsed = null; asNew.hidden = true; replace.hidden = true; checkBtn.hidden = false; out.innerHTML = ""; } });
+    asNew.addEventListener("click", function () { if (!parsed) return; closeDialog(); var d = clone(parsed); d.asOf = todayISO(); addDeal(d, false); flash("Saved the AI's deal as a new deal."); });
+    replace.addEventListener("click", function () {
+      if (!parsed || !canEdit()) return;
+      var d = clone(parsed);
+      confirmDialog("Replace this deal?", "Everything in “" + dealLabel(S.data) + "” will be replaced with the AI's version. Export it first if you want to keep the old one.", "Replace", function () {
+        d.asOf = todayISO(); S.rec.data = d; S.data = d; flushSave(); openDeal(S.rec.id); flash("Replaced with the AI's version.");
+      });
+    });
+    openDialog("Paste AI result", [
+      el("p", null, "Paste the AI's answer. Deal Flow checks it with the same rules the Claude skill uses before saving anything."),
+      ta, out
+    ], [{ label: "Cancel" }, { node: checkBtn }, { node: replace }, { node: asNew }]);
+  }
+
+  // "Download this deal": the same page, in read-only mode, with the deal and the fonts inside it.
+  function standaloneHtml(data) {
+    var json = JSON.stringify(data).replace(/</g, "\\u003c");
+    var d = data.deal || {};
+    var title = [d.account, d.name].filter(Boolean).join(" ") || "Deal map";
+    var html = BOOT_HTML
+      .replace(/<meta name="dealflow-mode" content="[^"]*">/, '<meta name="dealflow-mode" content="map">')
+      .replace(/<title>[\s\S]*?<\/title>/, function () { return "<title>" + title.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</title>"; })
+      .replace(/(<script id="deal-data" type="application\/json">)[\s\S]*?(<\/script>)/, function (_, a, b) { return a + json + b; });
+    var urls = [], re = /url\("(fonts\/[^"]+)"\)/g, m;
+    while ((m = re.exec(html))) if (urls.indexOf(m[1]) === -1) urls.push(m[1]);
+    return Promise.all(urls.map(function (u) {
+      return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.blob(); }).then(function (blob) {
+        return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res([u, String(fr.result).replace(/^data:[^;]*;/, "data:font/woff2;")]); }; fr.readAsDataURL(blob); });
+      }).catch(function () { return null; });
+    })).then(function (pairs) {
+      pairs.forEach(function (p) { if (p) html = html.split('url("' + p[0] + '")').join('url("' + p[1] + '")'); });
+      return html;
+    });
+  }
+  function downloadDeal() {
+    var data = clone(S.data);
+    if (canEdit()) data.asOf = todayISO();
+    flash("Preparing download…");
+    standaloneHtml(data).then(function (html) {
+      var name = slug((deal().account ? deal().account + "-" : "") + (deal().name || "deal")) + "-deal-map.html";
+      downloadFile(name, html, "text/html");
+      flash("Downloaded " + name + ".");
+    });
+  }
+
+  // Print the map as it reads, never the edit form.
+  var resumeEditing = false;
+  window.addEventListener("beforeprint", function () { if (S.editing) { resumeEditing = true; S.editing = false; renderAll(); } });
+  window.addEventListener("afterprint", function () { if (resumeEditing) { resumeEditing = false; S.editing = true; renderAll(); } });
+  function printDeal() { window.print(); }
+
+  // ===================================================================
+  // Wiring
+  // ===================================================================
+  function closeMenu() { $("menuList").hidden = true; $("menuBtn").setAttribute("aria-expanded", "false"); }
+  function wireApp() {
+    $("picker").addEventListener("change", function () { S.editing = S.editing && this.value !== SAMPLE_ID; openDeal(this.value); });
+    $("newBtn").addEventListener("click", newDeal);
+    $("startBtn").addEventListener("click", newDeal);
+    $("copySampleBtn").addEventListener("click", copySample);
+    $("editBtn").addEventListener("click", function () { setEditing(!S.editing); });
+    $("showAll").addEventListener("change", function () { S.showAll = this.checked; renderBoard(); });
+    $("menuBtn").addEventListener("click", function () {
+      var open = $("menuList").hidden;
+      $("menuList").hidden = !open; this.setAttribute("aria-expanded", String(open));
+      if (open) { var f = $("menuList").querySelector("button:not(:disabled)"); if (f) f.focus(); }
+    });
+    $("menuList").addEventListener("keydown", function (e) {
+      var items = Array.prototype.filter.call(this.querySelectorAll("button"), function (b) { return !b.disabled; });
+      var i = items.indexOf(document.activeElement);
+      if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      if (e.key === "Escape") { closeMenu(); $("menuBtn").focus(); }
+    });
+    document.addEventListener("click", function (e) { if (!e.target.closest(".menu")) closeMenu(); });
+    document.addEventListener("focusin", function (e) { if (!e.target.closest(".menu")) closeMenu(); });
+    var actions = { rename: renameDialog, "delete": deleteDialog, "export": exportDeal, "import": function () { $("fileInput").value = ""; $("fileInput").click(); },
+      prompt: promptDialog, paste: pasteDialog, download: downloadDeal, print: printDeal };
+    $("menuList").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-act]"); if (!b || b.disabled) return;
+      closeMenu(); $("menuBtn").focus(); actions[b.getAttribute("data-act")]();
+    });
+    $("fileInput").addEventListener("change", function () { if (this.files && this.files[0]) importFile(this.files[0]); });
+  }
+  function handleImportHash() {
+    var m = location.hash.match(/(?:^#|&)import=([A-Za-z0-9_-]+)/);
+    if (!m) return;
+    try { history.replaceState(null, "", location.pathname + location.search + "#method=" + S.method); } catch (e) { /* ignore */ }
+    var text; try { text = b64urlDecode(m[1]); } catch (e) { text = null; }
+    var r = text == null ? { error: "The link is incomplete, so the deal in it can't be read. Open the deal map file again and use Edit a copy." } : parseDealText(text);
+    if (r.error) { openDialog("This link's deal can't be read", [resultBox("bad", "Nothing was imported.", [r.error])]); return; }
+    importDialog(r.data, "You opened a read-only deal map with Edit a copy.");
+  }
+
+  function boot() {
+    if (!EMBEDDED && MODE === "map") {
+      document.querySelector(".wrap").innerHTML = "";
+      document.querySelector(".wrap").appendChild(el("p", { style: "font-size:18px;font-weight:700" }, "This page has no deal in it. Build it with scripts/render.py, or open the Deal Flow web app."));
+      return;
+    }
+    if (!EMBEDDED) EMBEDDED = blankDeal();
+    var hashMethod = (location.hash.match(/method=([A-Za-z]+)/) || [])[1];
+    if (MODE === "app") {
+      wireApp();
+      var cur = store.getCurrent(), recs = store.list();
+      var start = cur === SAMPLE_ID ? SAMPLE_ID : (cur && store.load(cur) ? cur : (recs[0] ? recs[0].id : SAMPLE_ID));
+      openDeal(start);
+    } else {
+      S.data = EMBEDDED;
+      S.method = oneOf(S.data.methodology, ORDER) ? S.data.methodology : "MEDDPICC";
+      var fp = people().filter(function (p) { return p.role === "Champion"; })[0] || people()[0];
+      S.person = fp ? fp.id : null;
+      $("mapPrintBtn").addEventListener("click", printDeal);
+      renderAll();
+    }
+    if (METHODS[hashMethod] && hashMethod !== S.method) setMethod(hashMethod);
+    if (MODE === "app") { handleImportHash(); window.addEventListener("hashchange", handleImportHash); }
+  }
+
+  window.DealFlow = { validate: validate, parseDealText: parseDealText, buildPrompt: buildPrompt, standaloneHtml: standaloneHtml };
+  boot();
+})();
+</script>
+</body>
+</html>
