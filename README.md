@@ -38,7 +38,7 @@ The web app is one static page on GitHub Pages: plain HTML, CSS and JavaScript, 
 
 **How it works**
 
-- Choose **Start your own deal** (or **New deal**). The deal opens in edit mode with example people (Jane Doe, Mary Sue, Gary Stew, John Roe, Sam Poe) already on the committee map and an example plan dated from today, with owners filled in. Rename an example person and they become real; plan steps they own follow the new name. A banner counts the examples left and has **Remove all examples**, and export offers to leave them out, so a made-up name never reaches a forecast by accident.
+- Choose **Start your own deal** (or **New deal**). The deal opens in edit mode with example people (Jane Doe, Mary Sue, Gary Stew, John Roe, Sam Poe) already on the committee map and an example plan dated from today, with owners filled in. Rename an example person and they become real; plan steps they own follow the new name. Then pick how to make it yours: **Start from examples** (the default) and type over them, or **Fill from my notes with AI**, which opens the AI prompt below with the example deal included. A banner counts the examples left and has **Remove all examples**, and export offers to leave them out, so a made-up name never reaches a forecast by accident.
 ![A new deal: example people Jane Doe, Mary Sue, Gary Stew, John Roe and Sam Poe on the committee map, marked as examples, ready to rename](docs/deal-map-new-deal.png)
 
 - Every **Owner** field is a dropdown of the people in the deal plus you. Type your name as the deal owner once and it's remembered on this device: new deals start with you as owner, and new plan steps default to you.
@@ -64,7 +64,7 @@ The web app is one static page on GitHub Pages: plain HTML, CSS and JavaScript, 
 1. Choose **Deal → Copy AI prompt**. It copies a prompt with the deal file format and the evidence rules Claude follows: never invent anything, what each status means, and reply with JSON only. Tick the box to include the current deal so the AI updates it instead of starting over.
 2. Paste the prompt into whichever AI tool your company approves, and add your call notes, emails or CRM fields at the end.
 3. Copy the AI's whole answer and choose **Deal → Paste AI result**. Code fences and a sentence before or after the JSON are fine.
-4. The app checks the answer with the same rules as `scripts/render.py` and lists anything to fix in plain words, such as "The close date (deal.closeDate) must be a date written as YYYY-MM-DD". When it passes, save it as a new deal or replace the current one.
+4. The app checks the answer with the same rules as `scripts/render.py` and lists anything to fix in plain words, such as "The close date (deal.closeDate) must be a date written as YYYY-MM-DD". When it passes, save it as a new deal or replace the current one. If the answer has no people, plan steps or critical event, those sections keep their examples, so the map is never empty.
 
 Deal Flow never sees your notes. Only the AI tool you choose does.
 

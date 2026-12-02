@@ -265,6 +265,10 @@
   .dlg-in textarea { width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); border: 2px solid var(--rule); border-radius: 8px; padding: 8px 10px; resize: vertical; }
   .dlg-in textarea:focus-visible { border-color: var(--route); }
   .dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .choices { display: grid; gap: 10px; margin-top: 4px; }
+  .btn.choice { display: block; width: 100%; text-align: left; padding: 12px 16px 10px; white-space: normal; border-radius: 14px; }
+  .btn.choice strong { display: block; font-size: 16px; }
+  .btn.choice span { display: block; font-weight: 400; font-size: 14px; margin-top: 2px; }
   .dlg-check { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; margin: 4px 0 12px; }
   .dlg-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--route); flex: none; }
   .result { margin-top: 12px; padding: 12px 14px; border-radius: 10px; font-size: 15px; }
@@ -848,6 +852,25 @@
     if (Array.isArray(data.plan)) data.plan = data.plan.filter(function (x) { return !(isObj(x) && x.example === true); });
     if (isObj(data.criticalEvent) && data.criticalEvent.example === true) delete data.criticalEvent;
     return data;
+  }
+  // An AI answer never leaves the map empty: a section the answer leaves out keeps the
+  // example entries (from the deal being filled, or a fresh starter), still marked as examples.
+  function withPlaceholders(data, base) {
+    var starter = starterDeal((isObj(base.deal) && base.deal.owner) || store.owners()[0]);
+    function examplesOf(list) { return (Array.isArray(list) ? list : []).filter(function (x) { return isObj(x) && x.example === true; }); }
+    var kept = [];
+    if (!Array.isArray(data.stakeholders) || !data.stakeholders.length) {
+      var ppl = examplesOf(base.stakeholders); data.stakeholders = clone(ppl.length ? ppl : starter.stakeholders); kept.push("people");
+    }
+    if (!Array.isArray(data.plan) || !data.plan.length) {
+      var steps = examplesOf(base.plan); data.plan = clone(steps.length ? steps : starter.plan); kept.push("plan steps");
+    }
+    if (!isObj(data.criticalEvent)) {
+      data.criticalEvent = clone(isObj(base.criticalEvent) && base.criticalEvent.example === true ? base.criticalEvent : starter.criticalEvent); kept.push("critical event");
+    }
+    if (!isObj(data.deal)) data.deal = {};
+    if (!data.deal.owner && isObj(base.deal) && base.deal.owner) data.deal.owner = base.deal.owner;
+    return kept;
   }
   function blankDeal() {
     var signals = {};
@@ -1557,10 +1580,27 @@
     openDeal(rec.id);
     return rec;
   }
+  // A new deal always starts with the example committee and plan. The rep then
+  // edits them by hand (the default) or has their AI tool fill the deal from notes.
   function newDeal() {
-    addDeal(starterDeal(store.owners()[0]), true);
-    var n = $("dealNameInput"); if (n) { n.focus(); n.select(); }
+    var rec = addDeal(starterDeal(store.owners()[0]), true);
     window.scrollTo(0, 0);
+    function editByHand() { setTimeout(function () { var n = $("dealNameInput"); if (n) { n.focus(); n.select(); } }, 0); }
+    var examples = el("button", { type: "button", "class": "btn btn-go choice", id: "startExamples" });
+    examples.appendChild(el("strong", null, "Start from examples"));
+    examples.appendChild(el("span", null, "Type over the example names, titles and dates."));
+    examples.addEventListener("click", function () { closeDialog(); editByHand(); });
+    var ai = el("button", { type: "button", "class": "btn choice", id: "startAI" });
+    ai.appendChild(el("strong", null, "Fill from my notes with AI"));
+    ai.appendChild(el("span", null, "Paste call notes into your AI tool. Anything the notes don't cover keeps its example."));
+    ai.addEventListener("click", function () { S.fillTarget = rec.id; promptDialog(); });
+    var choices = el("div", { "class": "choices" }); choices.appendChild(examples); choices.appendChild(ai);
+    openDialog("Your new deal is ready", [
+      el("p", null, "It starts with an example buying committee and plan, so the map has shape right away. Make them yours:"),
+      choices
+    ], []);
+    examples.focus();
+    dlg.addEventListener("close", function onClose() { dlg.removeEventListener("close", onClose); if (!S.fillTarget) editByHand(); });
   }
   function copySample() {
     var d = clone(EMBEDDED);
@@ -1615,6 +1655,7 @@
     var ul = el("ul"); useful.forEach(function (w) { ul.appendChild(el("li", null, w)); }); d.appendChild(ul);
     return d;
   }
+  function listWords(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " or " + a[a.length - 1]; }
   function summary(data) {
     var n = function (a) { return Array.isArray(a) ? a.length : 0; };
     var filled = isObj(data.signals) ? Object.keys(data.signals).filter(function (k) { return SIGNAL_KEYS.indexOf(k) !== -1 && isObj(data.signals[k]) && data.signals[k].status !== "missing"; }).length : 0;
@@ -1727,6 +1768,9 @@
     var asNew = el("button", { type: "button", "class": "btn btn-go", id: "pasteNew", hidden: "" }, "Save as new deal");
     var replace = el("button", { type: "button", "class": "btn btn-solid", id: "pasteReplace", hidden: "" }, "Replace this deal");
     var checkBtn = el("button", { type: "button", "class": "btn btn-solid", id: "pasteCheck" }, "Check answer");
+    var filling = canEdit() && S.fillTarget === S.rec.id;
+    if (filling) { replace.textContent = "Fill this deal"; replace.className = "btn btn-go"; }
+    var finalData = null;
     function check() {
       out.innerHTML = ""; parsed = null; asNew.hidden = true; replace.hidden = true; checkBtn.hidden = false;
       var r = parseDealText(ta.value);
@@ -1737,18 +1781,27 @@
         return;
       }
       parsed = r.data;
-      out.appendChild(resultBox("good", "Looks good. " + summary(parsed)));
+      finalData = { mine: clone(parsed), fresh: clone(parsed) };
+      var keptMine = withPlaceholders(finalData.mine, canEdit() ? S.data : {});
+      withPlaceholders(finalData.fresh, {});
+      out.appendChild(resultBox("good", "Looks good. " + summary(finalData.mine)));
+      if (keptMine.length) out.appendChild(el("p", { "class": "result-note", id: "keptNote" }, "The answer has no " + listWords(keptMine) + ", so the examples stay there. Replace them as you learn more."));
       if (r.note) out.appendChild(el("p", { "class": "result-note" }, r.note));
       var w = warningNote(v.warnings); if (w) out.appendChild(w);
-      asNew.hidden = false; replace.hidden = !canEdit(); checkBtn.hidden = true;
-      asNew.focus();
+      asNew.hidden = filling; replace.hidden = !canEdit(); checkBtn.hidden = true;
+      (filling ? replace : asNew).focus();
     }
     checkBtn.addEventListener("click", check);
     ta.addEventListener("input", function () { if (parsed || out.firstChild) { parsed = null; asNew.hidden = true; replace.hidden = true; checkBtn.hidden = false; out.innerHTML = ""; } });
-    asNew.addEventListener("click", function () { if (!parsed) return; closeDialog(); var d = clone(parsed); d.asOf = todayISO(); addDeal(d, false); flash("Saved the AI's deal as a new deal."); });
+    asNew.addEventListener("click", function () { if (!parsed) return; closeDialog(); var d = clone(finalData.fresh); d.asOf = todayISO(); addDeal(d, false); flash("Saved the AI's deal as a new deal."); });
     replace.addEventListener("click", function () {
       if (!parsed || !canEdit()) return;
-      var d = clone(parsed);
+      var d = clone(finalData.mine);
+      if (filling) {
+        closeDialog(); S.fillTarget = null;
+        d.asOf = todayISO(); S.rec.data = d; S.data = d; S.editing = false; flushSave(); openDeal(S.rec.id); flash("Filled in from your notes.");
+        return;
+      }
       confirmDialog("Replace this deal?", "Everything in “" + dealLabel(S.data) + "” will be replaced with the AI's version. Export it first if you want to keep the old one.", "Replace", function () {
         d.asOf = todayISO(); S.rec.data = d; S.data = d; flushSave(); openDeal(S.rec.id); flash("Replaced with the AI's version.");
       });

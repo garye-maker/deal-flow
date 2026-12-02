@@ -43,6 +43,11 @@ async function menu(page, act) {
   await page.click("#menuBtn");
   await page.click(`#menuList button[data-act="${act}"]`);
 }
+// "Start your own deal" and "+ New deal" ask how to fill the deal in; tests take the default.
+async function startDeal(page, button = "#startBtn") {
+  await page.click(button);
+  await page.click("#startExamples");
+}
 async function dealsInStorage(page) {
   return page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("dealflow:v1:deal:")).length);
 }
@@ -133,7 +138,7 @@ await test("switching between all five methodologies re-scores the deal", async 
 });
 
 await test("a new deal starts with example people and steps; owner fields offer a dropdown", async () => {
-  await page.click("#startBtn");
+  await startDeal(page);
   const rows = page.locator("#planEditor .plan-row");
   const ownerOf = (i) => rows.nth(i).locator('input[list="ownerList"]');
   assert.equal(await page.locator("#orbit .node").count(), 5);
@@ -186,7 +191,7 @@ await test("a new deal starts with example people and steps; owner fields offer 
   await page.click("#addStep");
   assert.equal(await ownerOf(6).inputValue(), "Riley Rep");
   // The next new deal remembers who the rep is.
-  await page.click("#newBtn");
+  await startDeal(page, "#newBtn");
   assert.equal(await page.locator('[data-key="dealOwner"]').inputValue(), "Riley Rep");
   assert.equal(await ownerOf(0).inputValue(), "Riley Rep");
   // Remove all examples clears the starters in one step.
@@ -200,9 +205,57 @@ await test("a new deal starts with example people and steps; owner fields offer 
   assert.equal(await dealsInStorage(page), 0);
 });
 
+await test("a new deal offers examples by default, or AI fill that keeps examples where notes are silent", async () => {
+  await page.click("#startBtn");
+  // The deal already exists, examples included, before the rep picks anything.
+  assert.match(await page.textContent("#dlgTitle"), /new deal is ready/);
+  assert.equal(await page.evaluate(() => document.activeElement.id), "startExamples", "examples is the default");
+  assert.equal(await page.locator("#orbit .node").count(), 5);
+  // Escape also means "start from examples": nothing is lost.
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.activeElement && document.activeElement.id === "dealNameInput");
+  assert.equal(await page.locator("#orbit .node").count(), 5);
+  await menu(page, "delete"); await page.click("#dlgActions .btn-danger");
+  // The AI path: the prompt carries the example deal; an answer with people but no plan keeps the example plan.
+  await page.click("#startBtn");
+  await page.click("#startAI");
+  assert.equal(await page.isChecked("#includeDeal"), true);
+  assert.match(await page.inputValue("#promptText"), /CURRENT DEAL FILE[\s\S]*Jane Doe/);
+  await page.click('#dlgActions button:has-text("Paste AI result")');
+  await page.fill("#pasteText", JSON.stringify({
+    deal: { name: "Dock scheduling", account: "Osprey Test Freight" },
+    signals: { pain: { status: "partial", evidence: "Ops lead says trucks wait two hours." } },
+    stakeholders: [{ id: "lee", name: "Lee Example", title: "Ops Lead", role: "Champion", sentiment: "supporter", influence: 4, engagement: 2 }]
+  }));
+  await page.click("#pasteCheck");
+  await page.waitForSelector(".result-good");
+  assert.match(await page.textContent("#keptNote"), /no plan steps or critical event, so the examples stay/);
+  assert.ok(await page.isHidden("#pasteNew"), "filling the new deal doesn't make a second one");
+  assert.equal(await page.textContent("#pasteReplace"), "Fill this deal");
+  const before = await dealsInStorage(page);
+  await page.click("#pasteReplace");
+  assert.equal(await dealsInStorage(page), before, "filled in place, no extra deal");
+  assert.equal(await page.textContent("#dealName"), "Dock scheduling");
+  const orbit = await page.textContent("#orbit");
+  assert.ok(orbit.includes("Lee Example") && !orbit.includes("Jane Doe"), "the AI's people replace the example people");
+  assert.match(await page.textContent("#exampleText"), /7 example steps/, "the example plan and critical event stay");
+  assert.match(await page.textContent("#routeSvg"), /Discovery call[\s\S]*Go-live deadline/);
+  // An answer with nobody in it never leaves the map empty, even as a new deal.
+  await menu(page, "paste");
+  await page.fill("#pasteText", JSON.stringify({ deal: { name: "Bare answer" } }));
+  await page.click("#pasteCheck");
+  await page.waitForSelector(".result-good");
+  assert.match(await page.textContent("#keptNote"), /no people, plan steps or critical event/);
+  await page.click("#pasteNew");
+  assert.equal(await page.textContent("#dealName"), "Bare answer");
+  assert.equal(await page.locator("#orbit .node").count(), 5);
+  for (let i = 0; i < 2; i++) { await menu(page, "delete"); await page.click("#dlgActions .btn-danger"); }
+  assert.equal(await dealsInStorage(page), 0);
+});
+
 let dealId;
 await test("create a deal, edit every part of it, reload: it persisted", async () => {
-  await page.click("#startBtn");
+  await startDeal(page);
   assert.equal(await page.getAttribute("#editBtn", "aria-pressed"), "true");
   assert.ok(await page.isHidden("#sampleBanner"));
   // Start from a clean slate: this test builds the committee and plan itself.
@@ -539,7 +592,7 @@ await test("blocked storage is explained plainly on the page", async () => {
   await p.goto(APP);
   assert.ok(await p.isVisible("#storageNotice"));
   assert.match(await p.textContent("#storageNotice"), /blocking storage.*export it to a file/s);
-  await p.click("#startBtn");
+  await startDeal(p);
   await p.fill("#dealNameInput", "Still works in memory");
   assert.equal(await p.locator("#picker option").first().textContent(), "Still works in memory");
   await c.close();
@@ -587,7 +640,7 @@ await test("mobile layout: no sideways page scroll, screenshots", async () => {
   assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= p.viewportSize().width, "Deal menu fits on screen");
   await p.keyboard.press("Escape");
   await p.screenshot({ path: path.join(OUT, "mobile-sample.png"), fullPage: true });
-  await p.click("#startBtn");
+  await startDeal(p);
   await p.fill("#dealNameInput", "Mobile test deal");
   await p.click("#addStep");
   await p.click("#addPerson");

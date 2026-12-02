@@ -46,6 +46,7 @@ await shot({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }, asy
 // A brand-new deal: the example committee and plan a rep starts from.
 await shot({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 }, async (p) => {
   await p.click("#startBtn");
+  await p.click("#startExamples");
   await p.fill(".account-input input", "Brightwater Logistics");
   await p.fill("#dealNameInput", "Fleet telematics pilot");
   await p.evaluate(() => document.activeElement && document.activeElement.blur());
