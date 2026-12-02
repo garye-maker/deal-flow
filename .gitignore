@@ -2,3 +2,6 @@ __pycache__/
 .DS_Store
 *-map.html
 !examples/*-map.html
+# The page template is source, not a rendered map.
+!templates/deal-map.html
+tests/out/

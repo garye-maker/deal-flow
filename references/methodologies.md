@@ -30,4 +30,4 @@ The page lists the methodology's missing elements first and then its partial one
 
 ## Adding a methodology
 
-Add an entry to `METHODS` in `templates/deal-map.html` with a short `blurb` and a list of elements (`k` badge letters, `name`, `sig`, and a default `ask`). Add its name to `ORDER` so it gets a button, and to `METHODS` in `scripts/render.py` so the file can open in it. Use existing signals where you can. A new signal also needs a row in `references/schema.md` and an entry in `SIGNALS` in `scripts/render.py`.
+Add an entry to `METHODS` in `templates/deal-map.html` with a short `blurb` and a list of elements (`k` badge letters, `name`, `sig`, and a default `ask`). Add its name to `ORDER` so it gets a button, and to `METHODS` in `scripts/render.py` so the file can open in it. Use existing signals where you can. A new signal also needs a row in `references/schema.md`, an entry in `SIGNALS` in both `templates/deal-map.html` and `scripts/render.py`, and the methodology name added to the "methodology must be one of" message in both files. Then rebuild `docs/index.html` and run `node tests/run.mjs`, which fails if the two sets of checks disagree.

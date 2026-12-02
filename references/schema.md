@@ -17,7 +17,7 @@ One JSON object per deal. `examples/harborline-deal.json` is a complete, fiction
 | Field | Required | Notes |
 |---|---|---|
 | `methodology` | no | The view the page opens in: `MEDDPICC` (default), `MEDDIC`, `BANT`, `SPICED` or `Challenger`. Readers can switch on the page, and `#method=BANT` at the end of the URL opens a specific view. |
-| `asOf` | no | `YYYY-MM-DD`. Puts the "Today" marker on the path to close. |
+| `asOf` | no | `YYYY-MM-DD`. Puts the "Today" marker on the path to close of a rendered map. The web app always uses the real date and sets `asOf` to it when it saves or exports a deal. |
 | `deal` | yes | See below. |
 | `signals` | no | Evidence keyed by signal name. Any signal left out shows as missing. |
 | `stakeholders` | no | The buying committee. |
@@ -88,3 +88,20 @@ Each signal is `{ "status": "confirmed" | "partial" | "missing", "evidence": "..
 ```json
 { "date": "2027-04-06", "label": "Q2 audit fieldwork starts" }
 ```
+
+## Checks
+
+`scripts/render.py` and the web app (`validate()` in `templates/deal-map.html`) run the same checks with the same messages. A file with any of these problems is refused:
+
+- The file is one JSON object, and `deal.name` is filled in.
+- `methodology`, if given, is one of the five names above.
+- `asOf`, `deal.closeDate`, every `plan[].date` and `criticalEvent.date` are real dates written `YYYY-MM-DD`.
+- `deal.amount`, if given, is a plain number.
+- Every known signal's `status` is `confirmed`, `partial` or `missing`.
+- Every stakeholder has an `id` and a `name`, and ids are unique. `sentiment` is one of the four values, `influence` is a number from 1 to 5, and `engagement` is a number from 0 to 3.
+- Every plan step has a `step`, and `status` is one of the four values.
+- `criticalEvent`, if given, has a `label`.
+
+These only produce notes: unknown signals (ignored), signals left out (shown as missing), an unknown `role` (no badge), unknown `covers` entries, and a `reportsTo` that matches no stakeholder.
+
+Fields Deal Flow doesn't know are kept as they are. The web app saves, exports and imports them unchanged.
