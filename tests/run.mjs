@@ -503,6 +503,16 @@ await test("mobile layout: no sideways page scroll, screenshots", async () => {
   await p.goto(APP);
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 0, "page scrolls sideways by " + overflow + "px");
+  // The brand shortens to "DF" so the brand and all three buttons share one row, even on the sample.
+  assert.equal(await p.locator(".brand-short").isVisible(), true);
+  assert.equal(await p.getAttribute(".brand-short", "aria-hidden"), "true");
+  assert.equal(await p.textContent(".brand-full"), "Deal Flow");
+  const rowTops = await p.evaluate(() => ["#newBtn", "#editBtn", "#menuBtn", ".brand"].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top + document.querySelector(q).getBoundingClientRect().height / 2)));
+  assert.ok(Math.max(...rowTops) - Math.min(...rowTops) <= 4, "app bar buttons should share one row: " + rowTops);
+  await p.click("#menuBtn");
+  const menuBox = await p.locator("#menuList").boundingBox();
+  assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= p.viewportSize().width, "Deal menu fits on screen");
+  await p.keyboard.press("Escape");
   await p.screenshot({ path: path.join(OUT, "mobile-sample.png"), fullPage: true });
   await p.click("#startBtn");
   await p.fill("#dealNameInput", "Mobile test deal");

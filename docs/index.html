@@ -184,6 +184,7 @@
     font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--white); border: 0; border-radius: 999px;
     padding: 6px 12px 4px; max-width: 320px; min-width: 0; cursor: pointer;
   }
+  .brand-short { display: none; }
   .save-status { font-size: 13px; opacity: 0.85; min-width: 0; }
   .privacy { margin-left: auto; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
   .privacy svg { flex: none; }
@@ -283,6 +284,11 @@
     .bar-in { padding-left: 16px; padding-right: 16px; }
     .picker { max-width: 100%; flex: 1 1 100%; order: 1; }
     .brand { flex: 1; }
+    .brand-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .brand-short { display: inline; }
+    .appbar .bar-in { gap: 8px 6px; }
+    .appbar .btn { padding: 6px 10px 4px; }
+    .menu-list { left: auto; right: 0; }
     .privacy { margin-left: 0; order: 2; flex-basis: 100%; }
     .save-status { order: 3; }
     .person-form { grid-template-columns: 1fr; }
@@ -339,7 +345,7 @@
 <body>
 <div class="appbar" id="appbar" hidden>
   <div class="bar-in">
-    <span class="brand">Deal Flow</span>
+    <span class="brand"><span class="brand-full">Deal Flow</span><span class="brand-short" aria-hidden="true">DF</span></span>
     <label class="sr-only" for="picker">Open a deal</label>
     <select class="picker" id="picker"></select>
     <button type="button" class="btn" id="newBtn">New deal</button>
